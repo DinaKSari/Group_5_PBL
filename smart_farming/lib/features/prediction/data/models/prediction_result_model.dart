@@ -1,6 +1,6 @@
 import '../../domain/entities/prediction_result.dart';
 
-/// Representasi response JSON endpoint /predict (baik dari Flask langsung maupun via Laravel).
+/// Representasi response JSON dari endpoint Flask POST /api/predict.
 class PredictionResultModel {
   static PredictionResult fromJson(
     Map<String, dynamic> json,

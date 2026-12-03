@@ -5,10 +5,10 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
-$backendDir = Join-Path $root 'smart_farming\backend'
 $flutterDir = Join-Path $root 'smart_farming'
-$mlDir = Join-Path $root 'ML\api'
-$backendEnv = Join-Path $backendDir '.env'
+$apiDir = Join-Path $root 'ML\api'
+$envFile = Join-Path $apiDir '.env'
+$pythonExe = Join-Path $apiDir '.venv\Scripts\python.exe'
 
 function Stop-DemoSetup([string]$Message) {
     Write-Host "`n[PERLU DIBENAHI] $Message" -ForegroundColor Red
@@ -20,7 +20,7 @@ function Test-ListeningPort([int]$Port) {
 }
 
 function Read-EnvValue([string]$Name) {
-    $line = Get-Content -LiteralPath $backendEnv | Where-Object { $_ -match "^\s*$([regex]::Escape($Name))\s*=" } | Select-Object -First 1
+    $line = Get-Content -LiteralPath $envFile | Where-Object { $_ -match "^\s*$([regex]::Escape($Name))\s*=" } | Select-Object -First 1
     if (-not $line) { return '' }
     $value = ($line -split '=', 2)[1].Trim()
     if ($value.Length -ge 2 -and (($value.StartsWith('"') -and $value.EndsWith('"')) -or ($value.StartsWith("'") -and $value.EndsWith("'")))) {
@@ -30,61 +30,39 @@ function Read-EnvValue([string]$Name) {
 }
 
 Write-Host '========================================' -ForegroundColor Green
-Write-Host ' Demo LettuGrow - Selada Hidroponik' -ForegroundColor Green
+Write-Host ' Demo LettuGrow - Backend Flask' -ForegroundColor Green
 Write-Host '========================================' -ForegroundColor Green
 
-# Pastikan persiapan sekali-seumur hidup sudah ada.
-foreach ($path in @(
-    $backendEnv,
-    (Join-Path $backendDir 'vendor\autoload.php'),
-    (Join-Path $mlDir '.venv\Scripts\python.exe'),
-    (Join-Path $mlDir 'artifacts\model.joblib'),
-    (Join-Path $mlDir 'artifacts\classifier.joblib'),
-    (Join-Path $mlDir 'artifacts\cluster.joblib')
-)) {
-    if (-not (Test-Path -LiteralPath $path)) {
-        Stop-DemoSetup "File prasyarat tidak ditemukan: $path. Lihat bagian 'Persiapan sekali saja' pada panduan demo."
-    }
+if (-not (Test-Path -LiteralPath $envFile)) {
+    Stop-DemoSetup 'ML\api\.env belum ada. Salin ML\api\.env.example menjadi .env lalu isi konfigurasi MySQL dan Firebase.'
 }
-
-$secret = Read-EnvValue 'FLASK_ML_SHARED_SECRET'
-if ([string]::IsNullOrWhiteSpace($secret)) {
-    Stop-DemoSetup 'FLASK_ML_SHARED_SECRET belum diisi di smart_farming\backend\.env.'
+if (-not (Test-Path -LiteralPath $pythonExe)) {
+    Stop-DemoSetup 'Virtual environment Python belum tersedia. Buat ML\api\.venv dan pasang ML\api\requirements.txt.'
+}
+foreach ($artifact in @('model.joblib', 'classifier.joblib', 'cluster.joblib')) {
+    if (-not (Test-Path -LiteralPath (Join-Path $apiDir "artifacts\$artifact"))) {
+        Stop-DemoSetup "Artefak ML tidak ditemukan: $artifact. Periksa ML\api\artifacts."
+    }
 }
 
 $firebasePath = Read-EnvValue 'FIREBASE_CREDENTIALS'
 if ([string]::IsNullOrWhiteSpace($firebasePath)) {
-    Stop-DemoSetup 'FIREBASE_CREDENTIALS belum diisi di smart_farming\backend\.env.'
+    Stop-DemoSetup 'FIREBASE_CREDENTIALS belum diisi di ML\api\.env.'
 }
-if (-not [IO.Path]::IsPathRooted($firebasePath)) {
-    $firebasePath = Join-Path $backendDir $firebasePath
-}
+if (-not [IO.Path]::IsPathRooted($firebasePath)) { $firebasePath = Join-Path $apiDir $firebasePath }
 if (-not (Test-Path -LiteralPath $firebasePath)) {
-    Stop-DemoSetup 'File Firebase service-account tidak ditemukan. Jangan kirim file itu ke chat atau commit ke Git.'
+    Stop-DemoSetup 'Service-account Firebase tidak ditemukan. Jangan kirim file itu ke chat atau commit ke Git.'
 }
-
-# MySQL dipakai bersama proyek lain melalui Laragon; skrip ini tidak mematikan atau mengubahnya.
+if (-not (Read-EnvValue 'DB_DATABASE') -and -not (Read-EnvValue 'DATABASE_URL')) {
+    Stop-DemoSetup 'Isi DB_DATABASE atau DATABASE_URL di ML\api\.env.'
+}
 if (-not (Test-ListeningPort 3306)) {
-    Stop-DemoSetup 'MySQL belum berjalan. Buka Laragon, klik Start All, tunggu MySQL aktif, lalu jalankan skrip ini lagi.'
+    Stop-DemoSetup 'MySQL belum berjalan. Buka Laragon, klik Start All, lalu jalankan ulang skrip.'
+}
+if (Test-ListeningPort 8000) {
+    Stop-DemoSetup 'Port 8000 sudah dipakai. Tutup backend Flask sebelumnya sebelum menjalankan demo.'
 }
 
-# Versi lockfile proyek membutuhkan PHP 8.4. Jangan memakai PHP 8.3 dari Laragon.
-$wingetPackages = Join-Path $env:LOCALAPPDATA 'Microsoft\WinGet\Packages'
-$phpPackage = Get-ChildItem -Path $wingetPackages -Directory -Filter 'PHP.PHP.8.4*' -ErrorAction SilentlyContinue |
-    Sort-Object FullName -Descending | Select-Object -First 1
-if (-not $phpPackage) {
-    Stop-DemoSetup 'PHP 8.4 tidak ditemukan. Instal PHP.PHP.8.4 lewat winget atau minta bantuan pengelola proyek.'
-}
-$phpExe = Join-Path $phpPackage.FullName 'php.exe'
-$phpIni = Join-Path $phpPackage.FullName 'php.ini'
-$caBundle = Join-Path $phpPackage.FullName 'certs\cacert.pem'
-if (-not (Test-Path $caBundle) -or -not (Test-Path $phpIni)) {
-    Stop-DemoSetup 'Konfigurasi PHP/CA certificate belum lengkap. Tanpa CA bundle, Laravel tidak bisa memverifikasi Firebase.'
-}
-$env:PATH = "$($phpPackage.FullName);$env:PATH"
-$env:PHPRC = $phpPackage.FullName
-
-# Cari Android Debug Bridge dari Android Studio SDK.
 $sdkCandidates = @(
     $env:ANDROID_SDK_ROOT,
     $env:ANDROID_HOME,
@@ -95,62 +73,35 @@ foreach ($sdk in $sdkCandidates) {
     $candidate = Join-Path $sdk 'platform-tools\adb.exe'
     if (Test-Path $candidate) { $adbExe = $candidate; break }
 }
-if (-not $adbExe) {
-    Stop-DemoSetup 'ADB tidak ditemukan. Instal Android SDK Platform-Tools melalui Android Studio > SDK Manager.'
-}
+if (-not $adbExe) { Stop-DemoSetup 'ADB tidak ditemukan. Instal Android SDK Platform-Tools melalui Android Studio.' }
 $flutter = Get-Command flutter -ErrorAction SilentlyContinue
 if (-not $flutter) { Stop-DemoSetup 'Perintah Flutter tidak ditemukan di PATH.' }
-
-if ((Test-ListeningPort 5000) -or (Test-ListeningPort 8000)) {
-    Stop-DemoSetup 'Port 5000 atau 8000 sudah dipakai. Tutup jendela Flask/Laravel demo sebelumnya, lalu jalankan ulang skrip ini.'
-}
 
 $deviceSerial = $Device
 if ([string]::IsNullOrWhiteSpace($deviceSerial)) {
     $connected = @(& $adbExe devices | Where-Object { $_ -match '^\S+\s+device(?:\s|$)' })
-    if ($connected.Count -eq 0) {
-        Stop-DemoSetup 'Emulator/perangkat Android belum terhubung. Buka Android Studio, jalankan emulator, lalu ulangi.'
-    }
+    if ($connected.Count -eq 0) { Stop-DemoSetup 'Emulator/perangkat Android belum terhubung.' }
     $deviceSerial = ($connected[0] -split '\s+')[0]
 }
 
-# Periksa migrasi sebelum layanan dibuka.
-Push-Location $backendDir
-try {
-    & $phpExe artisan config:clear
-    if ($LASTEXITCODE -ne 0) { Stop-DemoSetup 'Laravel gagal membersihkan konfigurasi lama.' }
-    & $phpExe artisan migrate --force
-    if ($LASTEXITCODE -ne 0) { Stop-DemoSetup 'Migrasi database gagal. Pastikan Laragon/MySQL aktif dan database smart_farming tersedia.' }
-} finally {
-    Pop-Location
+Write-Host "`n[1/2] Menyalakan Flask backend di port 8000..."
+Start-Process -FilePath $pythonExe -ArgumentList @('app.py') -WorkingDirectory $apiDir -PassThru | Out-Null
+$ready = $false
+for ($attempt = 0; $attempt -lt 30; $attempt++) {
+    try {
+        $health = Invoke-RestMethod -Uri 'http://127.0.0.1:8000/api/health' -TimeoutSec 2
+        if ($health.backend -eq 'flask' -and $health.database -eq 'ok') { $ready = $true; break }
+    } catch { }
+    Start-Sleep -Seconds 1
 }
+if (-not $ready) { Stop-DemoSetup 'Flask belum siap. Periksa konfigurasi dan proses backend.' }
 
-# Rahasia hanya diwariskan ke proses Flask; nilainya tidak pernah dicetak.
-$env:ML_SHARED_SECRET = $secret
-$env:FLASK_ML_SHARED_SECRET = $secret
-$env:APP_DEBUG = 'false'
-
-Write-Host "`n[1/3] Menyalakan Flask ML di port 5000..."
-Start-Process -FilePath (Join-Path $mlDir '.venv\Scripts\python.exe') `
-    -ArgumentList @('app.py') -WorkingDirectory $mlDir -PassThru | Out-Null
-
-Write-Host '[2/3] Menyalakan Laravel di port 8000...'
-Start-Process -FilePath $phpExe `
-    -ArgumentList @('artisan', 'serve', '--host=127.0.0.1', '--port=8000') `
-    -WorkingDirectory $backendDir -PassThru | Out-Null
-
-Write-Host '[3/3] Menyiapkan koneksi Android lewat ADB...'
+Write-Host '[2/2] Menyiapkan koneksi Android lewat ADB...'
 & $adbExe -s $deviceSerial reverse tcp:8000 tcp:8000
-if ($LASTEXITCODE -ne 0) {
-    Stop-DemoSetup 'ADB reverse gagal. Pastikan emulator menyala atau ponsel tersambung dengan USB debugging.'
-}
+if ($LASTEXITCODE -ne 0) { Stop-DemoSetup 'ADB reverse gagal. Pastikan emulator menyala atau USB debugging aktif.' }
 
-Write-Host "`nBackend mulai di jendela terpisah. Tunggu sekitar 5 detik, lalu cek:" -ForegroundColor Yellow
-Write-Host '  Flask:   http://127.0.0.1:5000/health'
-Write-Host '  Laravel: http://127.0.0.1:8000/up'
-Write-Host "`nJika Flask health menampilkan status=ok, aplikasi akan dibangun dan dibuka pada perangkat $deviceSerial."
-Write-Host 'Tekan q pada terminal ini untuk menutup sesi Flutter; tutup juga jendela Flask dan Laravel saat selesai.'
-
+Write-Host "`nFlask API: http://127.0.0.1:8000/api/health"
+Write-Host "Menjalankan Flutter pada perangkat $deviceSerial. Tekan q untuk mengakhiri sesi Flutter."
 Push-Location $flutterDir
 try {
     & $flutter.Source pub get

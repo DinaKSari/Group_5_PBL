@@ -40,7 +40,7 @@ if (-not $task) {
 }
 
 if (-not $KeepServices) {
-    # Loop penjaga mati, tapi MySQL/Laravel/Flask/ngrok yang sudah terlanjur hidup
+    # Loop penjaga mati, tapi MySQL/Flask/ngrok yang sudah terlanjur hidup
     # tetap melayani - matikan juga supaya benar-benar offline.
     & $starter -Stop
 }

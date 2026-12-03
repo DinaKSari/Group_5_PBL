@@ -4,6 +4,10 @@
 
 Aplikasi mobile berbasis **Machine Learning** untuk membantu pengguna, khususnya petani selada, dalam memperoleh **estimasi waktu panen tanaman selada** berdasarkan data pertumbuhan dan kondisi lingkungan.
 
+> **Stack aktif (2026-12-03):** Flutter → Flask (autentikasi, CRUD, inferensi ML) → MySQL.
+> Laravel sudah dihapus; penyebutan Laravel pada catatan bertanggal di bagian bawah adalah arsip
+> implementasi sebelumnya, bukan petunjuk menjalankan backend.
+
 ---
 
 ## 👥 Anggota Kelompok
@@ -86,11 +90,11 @@ Flutter UI
 State Management
     ↓
 API Service / HTTP Client
-    ↓
-Laravel REST API  (auth header user_uid, riwayat, sensor readings)
-    ↓
-Flask REST API (microservice ML, stateless)
-    ↓
+   ↓
+Flask REST API (Firebase auth, CRUD, validasi, dan inferensi ML)
+   ↓
+MySQL (user, riwayat prediksi, sensor readings, activity logs)
+   ↓
 Validation & Preprocessing
     ↓
 Machine Learning Model
@@ -100,14 +104,9 @@ JSON Response
 Flutter UI
 ```
 
-> **Catatan arsitektur final:** Flutter tidak lagi memanggil Flask langsung.
-> Laravel (`smart_farming/backend`, port 8000) menjadi satu-satunya backend bagi aplikasi:
-> `POST /api/predict` diproksikan ke Flask (`MlInferenceService`), hasil prediksi dan
-> parameter sensor tersimpan di database, dan identitas user diambil dari **ID token Firebase
-> yang divalidasi di server** (middleware `firebase.auth` + `kreait/firebase-php`; nilai
-> `uid` hasil verifikasi itulah yang dipakai untuk men-scope riwayat & monitoring, dan
-> tersimpan di kolom `user_uid`). Client tidak lagi menentukan identitasnya sendiri lewat
-> body/query — mengirim `user_uid` milik orang lain tidak lagi bisa membaca data orang lain.
+> **Arsitektur saat ini:** Flutter memanggil satu Flask backend di port 8000. Flask memverifikasi
+> Firebase ID token di server, mengambil UID dari klaim token (bukan body/query), menjalankan CRUD
+> MySQL, dan memanggil model prediksi secara lokal dalam proses yang sama.
 
 Rancangan arsitektur dan pipeline Machine Learning mengikuti rancangan teknis pada proposal.
 
@@ -660,7 +659,7 @@ perangkat/keystore milik manusia (lihat `docs/RUNBOOK_MANUAL.md` R7).
 | TC-022 | Entri manual di luar rentang (mis. pH 12, TDS 50) | Ditolak di perangkat dengan teks "harus di antara <min> dan <max>", 0 request keluar |
 | TC-023 | Entri manual valid → `POST /api/sensor` | Body memakai nama kolom kontrak ML + `source: "manual"`; 201 = sukses, dashboard ikut ter-invalidate |
 | TC-024 | Entri manual saat mode Tamu / sesi kedaluwarsa / server mati / server menggantung | `AuthFailure` (sebelum request), `AuthFailure` 401, `NetworkFailure`, `ServerFailure` berbatas waktu — bukan exception mentah |
-| TC-025 | Rangkaian penyalaan server (`deploy/start_tunnel.ps1`) idempoten di atas Laragon yang sudah jalan | MySQL → Flask → Laravel → ngrok muncul berurutan di `deploy/logs/`; `-Status` tidak mengubah apa pun |
+| TC-025 | Rangkaian penyalaan server (`deploy/start_tunnel.ps1`) idempoten di atas Laragon yang sudah jalan | MySQL → Flask API → ngrok muncul berurutan di `deploy/logs/`; `-Status` tidak mengubah apa pun |
 | TC-026 | APK release ditandatangani keystore kelompok | `apksigner verify --print-certs` = `Signer #1 certificate DN: CN=LettuGrow` + scheme v2 `true`; **bukan** `CN=Android Debug`. (`keytool -printcert -jarfile` tidak berlaku: APK Flutter tidak memakai signature v1/JAR) |
 | TC-027 | Build rilis hanya HTTPS | `usesCleartextTraffic` hanya ada di `src/debug/AndroidManifest.xml` |
 
@@ -668,14 +667,14 @@ perangkat/keystore milik manusia (lihat `docs/RUNBOOK_MANUAL.md` R7).
 
 # 📁 Struktur Repository
 
-Kondisi aktual setelah integrasi Flutter → Laravel → Flask (bukan lagi rencana awal):
+Kondisi backend saat ini: Flutter → Flask → MySQL. Laravel telah digantikan.
 
 ```text
 Group_5_PBL/
 │
 ├── ML/
-│   ├── api/                    app.py (Flask :5000), train.py, requirements.txt (dipin),
-│   │                           artifacts/*.joblib (model terlatih — ikut di git), test_app.py
+│   ├── api/                    app.py + backend_api.py (Flask :8000: auth, CRUD, ML),
+│   │                           train.py, requirements.txt, artifacts/*.joblib, test_app.py
 │   ├── data/                   lettuce_dataset_training.csv / .xlsx
 │   ├── reports/                hasil evaluasi & grafik
 │   ├── model_ml_pbl_group5.ipynb          EDA + pipeline utama (dipakai di laporan)
@@ -689,24 +688,19 @@ Group_5_PBL/
 │   ├── test/                   74 tes (unit + kontrak HTTP + widget)
 │   ├── android/                applicationId com.lettgrow.app (namespace masih com.example.smart_farming)
 │   ├── tool/                   run_android.ps1, make_keystore.ps1, build_release.ps1
-│   └── backend/                Laravel 13 + Filament (API :8000 + panel /admin)
-│       ├── app/                models, HTTP controllers, middleware VerifyFirebaseIdToken, resources
-│       ├── database/           9 migration + seeder admin (kredensial dari .env, tanpa default)
-│       ├── routes/api.php      /predict, /predictions, /sensor, /sensor/latest, /devices —
-│       │                       semuanya di dalam group middleware firebase.auth
-│       └── .env.example        satu-satunya template kredensial yang masuk git
+│   └── (tidak ada backend Laravel)
 │
 ├── deploy/                     menjadikan laptop server: start_tunnel.ps1/.bat, windows-autostart/
 │                               (task SYSTEM saat boot), logs/ (gitignored), README.md
-├── tool/                       migrate_sqlite_to_mysql.php (proses migrasi data lama)
+├── tool/                       utilitas proyek
 ├── docs/                       PLAN.md, RUNBOOK_MANUAL.md (langkah manusia-only + tes perangkat)
 ├── Documents/                  Proposal, QA (test case & RTM), Testing, Reports
 ├── Screenshots/
-└── run_all.bat                 pintasan development (Flask + Laravel + flutter run)
+└── run_all.bat                 pintasan development (Flask + Flutter)
 ```
 
-File kredensial yang **sengaja tidak masuk git**: `smart_farming/backend/.env`, service account
-Firebase di `backend/storage/app/private/`, `android/app/google-services.json`,
+File kredensial yang **sengaja tidak masuk git**: `ML/api/.env`, service account
+Firebase di `ML/api/`, `android/app/google-services.json`,
 `android/key.properties`, keystore, `deploy/tunnel.config.json`. Lihat §2 di bawah.
 
 ---
@@ -801,10 +795,8 @@ ada yang gagal, langsung ke **§10 Troubleshooting** — gejalanya sudah dipetak
 HP / emulator
    │  http(s)://<host>:8000/api   (+ header Authorization: idToken Firebase)
    ▼
-Laravel  :8000  ──►  MySQL :3306        database `smart_farming`
-   │        └──►     Flask ML :5000     hanya bind 127.0.0.1, wajib header X-ML-Token
-   │                        └──►        ML/api/artifacts/*.joblib (model terlatih, ikut di repo)
-   └──►  /admin   panel Filament
+Flask API :8000 ──► MySQL :3306         database `smart_farming`
+   └───────► ML/api/artifacts/*.joblib  model inferensi (proses yang sama)
 
 ngrok (opsional) : 8000  ──►  https://<domain>.ngrok-free.dev/api   untuk user di luar LAN
 ```
@@ -812,14 +804,12 @@ ngrok (opsional) : 8000  ──►  https://<domain>.ngrok-free.dev/api   untuk 
 | Komponen          | Folder                      | Port | Dijalankan oleh                      |
 | ----------------- | --------------------------- | ---- | ------------------------------------ |
 | Aplikasi Flutter  | `smart_farming/`            | —    | `flutter run` / APK di HP            |
-| Laravel API+admin | `smart_farming/backend/`    | 8000 | `php artisan serve`                  |
-| Flask ML          | `ML/api/`                   | 5000 | `python app.py`                      |
+| Flask API (CRUD + ML) | `ML/api/`                | 8000 | `python app.py`                      |
 | MySQL             | `C:\laragon\bin\mysql\...`  | 3306 | Laragon, atau `start_tunnel.ps1`     |
 | Tunnel publik     | `deploy/`                   | 4040 | `deploy\start_tunnel.ps1` (ngrok)    |
 
-**Tiga hal yang tidak boleh tertukar:** Flask ML tidak boleh diakses langsung dari HP (Laravel yang
-manggil, pakai rahasia bersama), `/admin` adalah panel Filament (bukan bagian API), dan tanpa
-MySQL yang hidup seluruh endpoint API gagal walaupun Laravel terlihat "jalan".
+Flask adalah satu-satunya backend aplikasi; endpoint CRUD memakai Firebase Bearer token dan
+men-scope data berdasarkan UID terverifikasi. MySQL perlu aktif untuk operasi data.
 
 ---
 
@@ -828,23 +818,20 @@ MySQL yang hidup seluruh endpoint API gagal walaupun Laravel terlihat "jalan".
 | Alat          | Versi teruji             | Cek versi                | Catatan                                                        |
 | ------------- | ------------------------ | ------------------------ | -------------------------------------------------------------- |
 | Git           | 2.x                      | `git --version`          | —                                                              |
-| PHP           | 8.5.5 NTS x64 (min 8.3)  | `php -v`                 | butuh ekstensi `pdo_mysql`, `curl`, `mbstring`, `openssl`, `zip` |
-| Composer      | 2.9.5                    | `composer -V`            | —                                                              |
-| MySQL         | 8.0.30 (Community)       | `mysqld --version`       | paling praktis lewat **Laragon** (sudah membawa PHP + MySQL)   |
-| Python        | 3.10.6                   | `python --version`       | Flask ML; versi paket diikat di `ML/api/requirements.txt`      |
+| MySQL         | 8.0.30 (Community)       | `mysqld --version`       | paling praktis lewat **Laragon**                               |
+| Python        | 3.10+                    | `python --version`       | Flask backend; paket model dipin di `ML/api/requirements.txt` |
 | Flutter       | 3.47.1 stable            | `flutter --version`      | Dart 3.13.1 (`pubspec.yaml` minta `sdk: ^3.13.1`)              |
 | Android SDK   | lewat Android Studio     | `flutter doctor`         | build APK rilis butuh `cmdline-tools` + `build-tools`         |
 | JDK           | 17 (teruji 21.0.12)      | `java -version`          | AGP 9.1.0 / Gradle 9.3.1 diunduh otomatis oleh wrapper         |
 | ngrok         | 3.x + akun free          | `ngrok version`          | **hanya** kalau mau URL publik                                 |
-| Node.js       | 24.11 (opsional)         | `node -v`                | hanya untuk `npm run build`; API & Filament tidak membutuhkannya |
+| Node.js       | 24.11 (opsional)         | `node -v`                | hanya untuk tooling frontend tambahan                          |
 
 ```powershell
 flutter doctor    # yang boleh merah cuma hal yang tidak dipakai project ini (iOS/Visual Studio/Chrome)
 ```
 
-Instalasi paling ringkas di Windows: **Laragon** (PHP+MySQL+Composer) → **Android Studio** (SDK+JDK)
-→ **Flutter SDK** → **Python 3.10** → tambahkan `flutter/bin`, `laragon/bin/php/...`,
-`laragon/bin/mysql/.../bin` ke `PATH`.
+Instalasi paling ringkas di Windows: **Laragon** (MySQL) → **Android Studio** (SDK+JDK)
+→ **Flutter SDK** → **Python 3.10+**.
 
 ---
 
@@ -856,8 +843,8 @@ account JSON, tidak ada seorang pun bisa login — bukan sekadar fitur yang hila
 | File yang hilang                                | Di mana ditaruh                                 | Dari mana                                                   | Efek kalau tidak ada                          |
 | ----------------------------------------------- | ----------------------------------------------- | ----------------------------------------------------------- | --------------------------------------------- |
 | `google-services.json`                          | `smart_farming/android/app/`                    | Firebase Console → project → Android app `com.lettgrow.app` | `flutter run`/build Android gagal             |
-| service account JSON (admin SDK)                 | `smart_farming/backend/storage/app/private/`    | Console → Project settings → Service accounts → Generate     | semua endpoint API balas **503**              |
-| `smart_farming/backend/.env`                    | —                                               | salin dari `.env.example` (lihat §5)                         | Laravel tidak punya `APP_KEY`/DB              |
+| service account JSON (admin SDK)                 | `ML/api/` (atau path lokal yang diatur di `.env`) | Console → Project settings → Service accounts → Generate     | endpoint terproteksi balas **503**             |
+| `ML/api/.env`                                   | `ML/api/`                                      | salin dari `.env.example`                                    | Flask tidak punya konfigurasi Firebase/MySQL  |
 | keystore + `android/key.properties`             | `%USERPROFILE%\.android` + `smart_farming/android/` | `tool\make_keystore.ps1` (lihat §9)                     | APK rilis ditolak build (kecuali `-AllowDebugSigning`) |
 | `deploy/tunnel.config.json` (opsional)          | `deploy/`                                       | salin dari `tunnel.config.example.json`                      | hanya kalau autofinder salah tebak path       |
 
@@ -874,8 +861,8 @@ cd Group_5_PBL
 git checkout feature-letugrow-m1-keamanan-mysql
 ```
 
-⚠️ **Status hari ini (2026-11-16):** branch `feature-letugrow-m1-keamanan-mysql` — yang berisi
-integrasi Flutter → Laravel, autentikasi Firebase nyata, database MySQL, skrip `deploy/` dan build
+⚠️ **Status branch:** pastikan branch yang di-clone sudah memuat
+integrasi Flutter → Flask, autentikasi Firebase nyata, database MySQL, skrip `deploy/` dan build
 rilis — **belum di-push** (kebijakan tim: `git push` harus diminta eksplisit). Branch ini 24 commit
 di depan `origin/main` dan `origin/davelop`. Sampai branch itu di-push, kalian harus minta salinan
 repo dari laptop pemilik branch, atau minta push ke GitHub. Di `origin/main`/`origin/davelop` folder
@@ -897,147 +884,82 @@ jangan dibalik jadi `0.0.0.0` dan jangan dipakai di mesin yang bisa diakses oran
 
 ---
 
-## 5. Backend Laravel (API + panel admin)
+## 5. Flask backend (Firebase, CRUD MySQL, dan ML)
 
 ```powershell
-cd smart_farming\backend
-composer install
-Copy-Item .env.example .env
-php artisan key:generate
+py -m venv ML/api/.venv
+.\ML\api\.venv\Scripts\Activate.ps1
+python -m pip install -r ML/api/requirements.txt
+Copy-Item ML/api/.env.example ML/api/.env
 ```
 
-Edit `.env`, isi kelompok key berikut (semuanya sudah ada di file, tinggal diisi):
+Isi `ML/api/.env` dengan host/port/database MySQL, `FIREBASE_PROJECT_ID`, serta path service
+account Firebase Admin. Simpan service account lokal dan jangan commit. Flask membuat tabel
+aplikasi yang belum ada dan menggunakan tabel `predictions`, `sensor_readings`, `app_users`, serta
+`activity_logs` yang sudah tersedia. Data MySQL tidak dihapus atau di-reset.
 
-| Key                      | Isi seperti apa                                                                                                   |
-| ------------------------ | ----------------------------------------------------------------------------------------------------------------- |
-| `APP_DEBUG`              | `false` wajib begitu ada tunnel/ngrok. `true` hanya saat debugging LAN.                                           |
-| `DB_*`                   | `mysql / 127.0.0.1 / 3306 / smart_farming / root /` (password kosong) — sudah benar, cukup dicek.                 |
-| `FIREBASE_CREDENTIALS`   | path relatif, mis. `storage/app/private/<nama-file-service-account>.json`                                         |
-| `FIREBASE_PROJECT_ID`    | `smart-farming-683ec`                                                                                             |
-| `FLASK_ML_SHARED_SECRET` | string acak 32 byte, **harus sama persis** dengan `ML_SHARED_SECRET` milik Flask. Generate: `php -r "echo bin2hex(random_bytes(32));"` |
-| `ADMIN_EMAIL` / `ADMIN_PASSWORD` / `ADMIN_NAME` | akun panel `/admin`. Seeder **menolak jalan** kalau kosong, dan `ADMIN_PASSWORD` minimal 12 karakter. Tidak ada lagi password default `12345678`. |
+Untuk mengaktifkan panel admin, jalankan `ML/api/.venv/Scripts/python.exe ML/api/setup_admin.py`
+dari root proyek. Wizard meminta kata sandi secara tersembunyi, membuat password hash dan session
+secret, lalu menyimpannya di `ML/api/.env`. Tidak ada password default. Buka
+`http://127.0.0.1:8000/admin` setelah Flask berjalan. Di deployment HTTPS, atur
+`SESSION_COOKIE_SECURE=true`.
+
+Endpoint utama berada di prefix `/api` dan memerlukan Firebase Bearer token, kecuali health check:
+
+| Endpoint | Fungsi |
+|---|---|
+| `POST /api/predict` | Inferensi ML lalu simpan prediksi, sensor, dan activity log |
+| `GET /api/predictions` | Riwayat pribadi; tersedia juga GET/PUT/PATCH/DELETE per ID |
+| `/api/sensor` | POST/GET daftar sensor; detail mendukung GET/PUT/PATCH/DELETE |
+| `GET /api/sensor/latest` | Pembacaan sensor terbaru untuk user aktif |
+| `POST /api/devices` | Catat fingerprint token FCM, token mentah tidak disimpan |
+| `GET /api/health` | Status backend dan ketersediaan model |
+
+Panel admin di `/admin` menampilkan ringkasan, prediksi, data sensor, pengguna Firebase, dan log
+aktivitas. Admin dapat mengedit/menghapus prediksi dan pembacaan sensor; perubahan prediksi akan
+dihitung ulang dengan ML. Daftar akun Firebase dan log aktivitas bersifat hanya-baca.
+
+Tes backend:
 
 ```powershell
-php artisan migrate --seed        # 9 migration + akun admin Filament
-php artisan test                  # harapan: 29 passed (90 assertions)
+& .\ML\api\.venv\Scripts\python.exe -m unittest .\ML\api\test_app.py -v
 ```
 
-Panel admin: `http://127.0.0.1:8000/admin/login` (login pakai `ADMIN_EMAIL`/`ADMIN_PASSWORD`).
-Menu: Predictions, Sensor Readings, Activity Logs.
-
-> `SERVER_HOST=0.0.0.0` di `.env` dibaca oleh `php artisan serve` (teruji: tanpa flag `--host`
-> server langsung bind `0.0.0.0:8000`), jadi HP di satu Wi-Fi bisa langsung mengakses.
-> Kalau laptop dipakai di jaringan yang tidak dipercaya, jalankan
-> `php artisan serve --host=127.0.0.1` saja.
+Model ML tetap memakai versi dependency yang dipin karena artefak `.joblib` harus cocok dengan
+versi numpy/scikit-learn/xgboost.
 
 ---
 
-## 6. Flask ML
-
-Dari folder `smart_farming\backend` (lanjutan §5) — atau ketik path absolut:
+## 6. Aplikasi Flutter
 
 ```powershell
-cd ..\..\ML\api
-python -m pip install -r requirements.txt
-$env:ML_SHARED_SECRET = "<nilai FLASK_ML_SHARED_SECRET dari backend/.env>"
-python app.py                    # jendela ini terpakai: Flask adalah server, jangan ditutup
-```
-
-Flask hanya bind `127.0.0.1`, jadi ia memang tidak dirancang untuk diakses HP langsung — hanya
-Laravel yang memanggilnya.
-
-Uji di terminal lain (Flask hanya menerima panggilan ber-token):
-
-```powershell
-curl.exe http://127.0.0.1:5000/health     # harapan: "status":"ok" + models_loaded semua true
-curl.exe -X POST http://127.0.0.1:5000/predict -H "Content-Type: application/json" -d '{}'
-#   harapan: 401 (tanpa header X-ML-Token, Flask menolak = perilaku benar)
-```
-
-> ⚠️ `ML/api/test_app.py` **sudah tertinggal dari implementasi: 5 dari 6 tesnya gagal** saat
-> dijalankan sekarang (`python -m unittest test_app -v`): file itu tidak mengirim header `X-ML-Token`
-> yang kini wajib, dan dua tesnya memanggil `/devices` yang sudah pindah dari Flask ke Laravel
-> (`POST /api/devices`). Satu-satunya tes yang lulus adalah `/health`. Perintah itu sengaja
-> **tidak** dimasukkan ke checklist §11 sampai file tesnya disinkronkan.
-
-**Kenapa versi paket dipin:** `model.joblib`/`cluster.joblib` dipickle oleh numpy 2.x dan
-`classifier.joblib` butuh xgboost. numpy 1.x = gagal muat artefak, dan gejalanya bukan "model tidak
-akurat" tapi prosesnya mati saat startup. Jangan melatih ulang (`python train.py`) dengan
-lingkungan berbeda kecuali kalian ikut men-commit artefak barunya.
-
-Kalau kalian menjalankan Flask lewat `run_all.bat` atau `deploy\start_tunnel.ps1`, **tidak perlu**
-men-set `$env:ML_SHARED_SECRET` manual — kedua skrip itu mengambil rahasianya dari `backend/.env`
-(satu sumber kebenaran).
-
----
-
-## 7. Aplikasi Flutter
-
-```powershell
-cd ..\..\smart_farming
+cd smart_farming
 flutter pub get
-flutter analyze                # harapan: 0 error (4 info `withOpacity` deprecated memang sudah ada)
-flutter test                   # harapan: 74 test, "All tests passed!"
+flutter analyze
+flutter test
 ```
 
-Sambungkan HP dengan USB debugging (atau emulator), lalu satu perintah ini sudah cukup — ia
-memeriksa Flask 5000 & Laravel 8000 (menyalakan yang mati di jendela baru dengan `-StartBackend`),
-memasang `adb reverse tcp:8000 tcp:8000`, lalu `flutter run`:
+Untuk emulator/perangkat USB, jalankan dari root repository:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File tool\run_android.ps1 -StartBackend
-# -CheckOnly  = hanya periksa backend, jangan launch
-# -Device <id> / -Port <n> / -MlPort <n>
+powershell -ExecutionPolicy Bypass -File .\smart_farming\tool\run_android.ps1 -StartBackend
 ```
 
-Karena ada forwarding ADB, HP melihat laptop sebagai `127.0.0.1:8000` — tidak bergantung IP laptop,
-tidak bergantung Wi-Fi, dan tetap jalan di jaringan yang memblokir antar-perangkat (Wi-Fi kampus).
-Alternatif tanpa kabel (HP & laptop harus saling terjangkau):
-
-```powershell
-flutter run --dart-define=API_BASE_URL=http://IP-LAPTOP:8000/api    # perangkat fisik
-flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8000/api     # emulator Android
-```
-
-Alur uji manual yang paling cepat: **Register** (Firebase Auth, butuh `google-services.json`) →
-**Beranda** (monitoring live dari backend) → **Catat Parameter Kebun** (5 nilai; coba pH 12 untuk
-melihat validasi) → **Prediksi** → tab **Riwayat**.
+Skrip menyalakan Flask bila perlu, menyiapkan ADB reverse, lalu menjalankan Flutter. Tanpa USB,
+gunakan URL `http://IP-LAPTOP:8000/api` untuk perangkat fisik atau `http://10.0.2.2:8000/api`
+untuk emulator Android.
 
 ---
 
-## 8. Menyediakan API untuk user nyata (tunnel ngrok) — opsional
-
-Dipakai hanya kalau HP tidak berada di jaringan yang sama dengan laptop / user sudah di luar.
+## 7. Tunnel ngrok (opsional)
 
 ```powershell
-cd deploy
-.\start_tunnel.ps1              # MySQL → Flask → Laravel → ngrok, cetak URL publik
+.\deploy\start_tunnel.ps1
 ```
 
-| Bendera          | Fungsi                                                                                              |
-| ---------------- | ---------------------------------------------------------------------------------------------------- |
-| _(tanpa)_        | nyalakan semuanya; idempoten: port yang sudah hidup dilewati                                        |
-| `-Status`        | lihat apa yang hidup + URL publik, tanpa mengubah apa pun                                          |
-| `-Stop`          | matikan Laravel/Flask/ngrok milik skrip (MySQL dibiarkan); tambah `-MySql` untuk mematikan MySQL dengan `mysqladmin shutdown` (rapi, bukan kill paksa) |
-| `-NoNgrok`       | lokal saja (HP lewat `adb reverse` / Wi-Fi)                                                          |
-| `-TakeOver`      | rebut port 8000 dari `php artisan serve` asing yang jalan di jendela konsol kalian                  |
-| `-WebPort` / `-MlPort` / `-Workers` | ubah port / jumlah worker (`PHP_CLI_SERVER_WORKERS`)                     |
-
-Skrip berhenti dengan pesan jelas, bukan diam-diam, kalau: `FLASK_ML_SHARED_SECRET` kosong,
-`APP_DEBUG` masih `true`, atau `/api/sensor/latest` tidak membalas **401 JSON** — tiga syarat bahwa
-API benar-benar sehat sebelum tunnel dibuka.
-
-URL publik hasil skrip disimpan di `deploy\last-url.txt`; daftarkan nilai itu sebagai parameter
-Remote Config `api_base_url` (lihat `docs/RUNBOOK_MANUAL.md` R4) supaya APK tidak perlu dibangun
-ulang setiap tunnel berganti alamat. ⚠️ Kuota ngrok free 20.000 request/bulan — **jangan pernah**
-menambah polling `Timer` di aplikasi.
-
-Autostart setelah boot (butuh Administrator sekali, dan membuat laptop menjadi server publik setiap
-kali menyala — baca konsekuensinya di `deploy/README.md`):
-
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File deploy\windows-autostart\install-autostart.ps1
-```
+Opsi `-NoNgrok`, `-Status`, `-Stop`, dan `-Stop -MySql` tersedia. URL publik disimpan di
+`deploy/last-url.txt`; atur Remote Config `api_base_url` bila APK perlu mengakses server dari luar
+jaringan lokal. Pastikan Firebase, MySQL, dan Flask sudah siap sebelum membuka tunnel.
 
 ---
 
@@ -1077,20 +999,18 @@ Manifest rilis hanya HTTPS — `usesCleartextTraffic` hanya ada di `android/app/
 
 | Gejala                                                                    | Penyebab paling mungkin                                                       | Solusi                                                                 |
 | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------ | ---------------------------------------------------------------------- |
-| Semua API balas **503** `"Autentikasi server belum terkonfigurasi."`             | `FIREBASE_CREDENTIALS` kosong / file service account tidak ada                 | taruh JSON di `backend/storage/app/private/`, isi path-nya, `php artisan config:clear` |
-| Prediksi balas **503** `"Layanan prediksi ML tidak dapat dihubungi."`            | Flask mati, atau `FLASK_ML_SHARED_SECRET` (Laravel) ≠ `ML_SHARED_SECRET` (Flask) | nyalakan Flask; samakan persis; jalankan Flask lewat `run_all.bat`/`start_tunnel.ps1` biar diambil dari `.env` |
-| Prediksi balas **503** `"Model ML belum siap..."`                                 | artefak `artifacts/*.joblib` tidak bisa dimuat                                  | `python -m pip install -r ML/api/requirements.txt` (versi dipin, lihat §6)              |
-| `python app.py` langsung mati saat startup                               | versi numpy/xgboost tidak cocok dengan artefak `.joblib`                       | `python -m pip install -r ML/api/requirements.txt` (jangan upgrade sebagian) |
+| API terproteksi balas **503** autentikasi belum dikonfigurasi | `FIREBASE_CREDENTIALS` kosong/file service account tidak ada | atur `ML/api/.env` dan path JSON Firebase |
+| Prediksi balas **503** | Flask tidak dapat mengakses MySQL atau artefak model | pastikan MySQL hidup, konfigurasi `.env` benar, dan pasang `ML/api/requirements.txt` |
+| `python app.py` langsung mati saat startup | versi numpy/xgboost tidak cocok dengan artefak `.joblib` | pasang ulang `ML/api/requirements.txt`; jangan upgrade sebagian |
 | `Failed to load ... google-services.json` saat `flutter run`             | file belum diunduh dari Console                                                | §2; pastikan package id `com.lettgrow.app`                             |
-| `SQLSTATE[HY000] [1049] Unknown database 'smart_farming'`                 | database belum dibuat / MySQL Laragon belum Start All                          | §4                                                                      |
-| Seeder error `ADMIN_EMAIL dan ADMIN_PASSWORD`                             | `.env` belum diisi                                                             | isi keduanya; `ADMIN_PASSWORD` ≥ 12 karakter                           |
+| Database `smart_farming` tidak ditemukan | database belum dibuat / MySQL Laragon belum Start All | ikuti §4 |
 | HP tidak bisa mengakses `http://<ip-laptop>:8000`                         | beda jaringan / Windows Firewall / client isolation Wi-Fi kampus               | pakai `tool\run_android.ps1` (adb reverse) — jalur USB tidak lewat Wi-Fi |
-| `Address already in use` saat `artisan serve`                             | port 8000 sudah dipegang Laravel lain / Laragon                                | `.\deploy\start_tunnel.ps1 -Status` lalu `-TakeOver`                   |
-| `start_tunnel.ps1` berhenti: `API tidak balas 401 JSON`                   | yang menjawab 8000 bukan Laravel sehat (halaman error/`APP_DEBUG` aktif)       | perbaiki Laravel-nya dulu; ini gerbang pengaman, bukan bug skrip        |
+| `Address already in use` | port 8000 dipakai proses lain | cek ` .\deploy\start_tunnel.ps1 -Status`; tutup server lain sebelum start |
+| `start_tunnel.ps1` berhenti: API tidak balas 401 JSON | port 8000 bukan Flask API yang sehat | jalankan `python ML/api/app.py` dan periksa log backend |
 | `start_tunnel.ps1 -Stop` gagal `could not be terminated`                  | layanan jalan sebagai SYSTEM (task autostart) di Session 0                     | PowerShell *Run as administrator* → `Disable-ScheduledTask -TaskName 'LettuGrow Tunnel'` lalu `-Stop` |
 | Login di app gagal terus padahal akun sudah daftar                        | `google-services.json` milik project Firebase lain                             | keduanya harus project `smart-farming-683ec`                            |
 | Muncul halaman interstitial "You are about to visit..." di browser        | header `ngrok-skip-browser-warning` tidak dikirim (normal untuk app)           | buka lewat aplikasi/`curl -H "ngrok-skip-browser-warning: x"`, bukan address bar |
-| Stack trace/config terlihat di respons error                              | `APP_DEBUG=true` dan ada cache config lama                                     | set `false` lalu `php artisan config:clear`                             |
+| Respons backend error | periksa error log lokal Flask; jangan aktifkan debug di server publik | pastikan `app.run(..., debug=False)` tetap nonaktif |
 | Rilis tidak bisa dipasang di HP yang sudah ada APK debug                  | tanda tangan beda                                                              | `adb uninstall com.lettgrow.app`                                        |
 
 ---
@@ -1099,28 +1019,24 @@ Manifest rilis hanya HTTPS — `usesCleartextTraffic` hanya ada di `android/app/
 
 | Perintah                                                                       | Harapan                                   |
 | ------------------------------------------------------------------------------ | ----------------------------------------- |
-| `cd smart_farming\backend && php artisan test`                                 | `29 passed (90 assertions)`               |
-| `cd ML\api && python -m unittest test_app -v`                                  | **BUKAN bukti lulus** — 5/6 gagal, file tes belum sinkron (§6) |
-| `cd smart_farming && flutter test`                                             | `+74: All tests passed!`                  |
-| `curl.exe http://127.0.0.1:5000/health`                                        | `"status":"ok"`                           |
-| `curl.exe http://127.0.0.1:8000/up`                                            | 200                                       |
-| `curl.exe http://127.0.0.1:8000/api/sensor/latest`                             | **401 + JSON** (bukan 200, bukan HTML)     |
-| `curl.exe -X POST http://127.0.0.1:8000/api/predict -d '{}' -H "Content-Type: application/json"` | 401 JSON, tanpa kata `"exception"`/`"trace"` |
-| buka `/admin/login`                                                            | 200, login dengan akun dari `.env`        |
-| app: login → catat parameter → prediksi → riwayat                              | hasil "X Hari Lagi" nyata, riwayat terisi |
+| `python -m unittest ML.api.test_app -v` | Semua Flask backend tests lulus |
+| `cd smart_farming` lalu `flutter test` | Semua Flutter tests lulus |
+| `curl.exe http://127.0.0.1:8000/api/health` | JSON backend Flask + status model |
+| `curl.exe http://127.0.0.1:8000/api/sensor/latest` | **401 + JSON** tanpa Firebase token |
+| App: login → catat parameter → prediksi → riwayat | hasil prediksi nyata tersimpan per user |
 
 ---
 
 ## 12. Ringkasan untuk yang sudah pernah setup
 
 ```powershell
-# backend + ML + app, satu jendela per layanan (dev, bind 0.0.0.0)
+# backend Flask + app (dev)
 .\run_all.bat flutter          # atau: apk | none
 
 # pastikan backend hidup, pasang adb reverse, lalu flutter run ke HP via USB
 powershell -ExecutionPolicy Bypass -File smart_farming\tool\run_android.ps1 -StartBackend
 
-# laptop ini jadi server publik (MySQL → Flask → Laravel → ngrok)
+# laptop ini jadi server publik (MySQL → Flask → ngrok)
 .\deploy\start_tunnel.ps1
 .\deploy\start_tunnel.ps1 -Status        # cek cepat, tidak mengubah apa pun
 ```
@@ -1143,13 +1059,13 @@ Console, rotasi rahasia, tes di perangkat), `docs/PLAN.md` (keputusan teknis), `
 | EDA                    | 🟢 Selesai (`ML/model_ml_pbl_group5.ipynb`)               |
 | Preprocessing          | 🟢 Selesai                                                |
 | Machine Learning Model | 🟢 Selesai (Regresi + Klasifikasi + Klusterisasi, evaluasi jujur) |
-| Flask REST API         | 🟢 `/health` + `/predict` (hanya bind 127.0.0.1, wajib `X-ML-Token`) · 🟡 `test_app.py` 5/6 gagal, belum sinkron — lihat §6 panduan |
+| Flask REST API         | 🟢 Auth Firebase + CRUD MySQL + inferensi ML pada port 8000 · 16 tes backend lulus |
 | Flutter Application    | 🟢 Register/Login Firebase Auth, monitoring & riwayat dari backend, entri parameter manual |
-| Laravel Admin Panel    | 🟢 Filament (`/admin`): kelola prediksi, sensor, log, kolom Petani (identitas Tier-3 `app_users`) |
-| Database               | 🟢 **MySQL 8** (`predictions`, `sensor_readings`, `app_users`, `activity_logs`) — SQLite ditinggalkan 2026-11-16, datanya dipindah lewat `tool/migrate_sqlite_to_mysql.php` |
-| Integration            | 🟢 End-to-end Flutter → Laravel → Flask → ML teruji (device + smoke test)  |
-| Release / Deployment   | 🟢 APK `--release` terpasang di perangkat; `deploy\start_tunnel.ps1` (MySQL→Flask→Laravel→ngrok) + autostart SYSTEM · 🟡 branch kerja belum di-push |
-| Testing                | 🟢 Laravel 29 tes (90 assertion) & Flutter 74 tes lulus · 🟡 6 tes Flask belum disinkronkan |
+| Admin / CRUD           | 🟢 CRUD prediksi dan sensor tersedia di Flask API; panel Filament Laravel tidak lagi digunakan |
+| Database               | 🟢 MySQL 8 (`predictions`, `sensor_readings`, `app_users`, `activity_logs`) |
+| Integration            | 🟢 End-to-end Flutter → Flask → MySQL + ML |
+| Release / Deployment   | 🟢 `deploy\start_tunnel.ps1` (MySQL→Flask→ngrok) + autostart SYSTEM |
+| Testing                | 🟢 16 tes Flask backend + test suite Flutter |
 | Documentation          | 🟢 README (panduan jalan §Cara Menjalankan) + `docs/PLAN.md` + `docs/RUNBOOK_MANUAL.md` + RTM |
 
 ---

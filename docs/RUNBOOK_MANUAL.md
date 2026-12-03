@@ -4,6 +4,10 @@ Bagian dari plan publikasi Smart Farming Kelompok 5. File ini berisi **hanya** p
 yang tidak bisa saya (agent) selesaikan sendiri: keputusan produk, login browser, pegang
 kredensial, dan pengujian empiris di perangkat nyata.
 
+> Arsip prosedur sampai 2026-11-16. Instruksi lama yang menyebut Laravel/Filament atau rahasia
+> Laravel-ke-Flask sudah tidak berlaku. Backend aktif sekarang Flask tunggal di `ML/api`; gunakan
+> [`HowToRun.md`](../HowToRun.md) dan bagian Flask di [`README.md`](../README.md) untuk menjalankannya.
+
 Format centang: `[ ]` belum, `[x]` selesai. Kalau satu item gagal/tertunda, tulis alasannya
 di baris berikutnya supaya ada jejak untuk laporan & RTM.
 

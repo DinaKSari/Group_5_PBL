@@ -1,63 +1,45 @@
-# Cara Menjalankan Model Prediksi Panen Selada
+# Backend Flask dan Model ML LettuGrow
 
-Model menggunakan XGBoost untuk memperkirakan jumlah hari tersisa hingga panen. Jalankan perintah berikut dari folder root repository menggunakan PowerShell.
+`ML/api` berisi backend tunggal untuk aplikasi Flutter: REST API, verifikasi token Firebase, CRUD MySQL, serta inferensi model regresi, klasifikasi, dan clustering. Laravel tidak diperlukan.
 
-## 1. Siapkan lingkungan Python
+## Setup lokal (Windows)
 
 ```powershell
 py -m venv ML/api/.venv
 .\ML\api\.venv\Scripts\Activate.ps1
-python -m pip install --upgrade pip
 python -m pip install -r ML/api/requirements.txt
+Copy-Item ML/api/.env.example ML/api/.env
 ```
 
-Jika PowerShell menolak aktivasi virtual environment, jalankan `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass`, lalu aktifkan kembali.
+Isi konfigurasi database MySQL dan Firebase Admin di `ML/api/.env`. Service account Firebase disimpan lokal, tidak boleh dimasukkan Git. Pastikan MySQL hidup dan database `smart_farming` tersedia.
 
-## 2. Latih model XGBoost
-
-```powershell
-python ML/api/train.py
-```
-
-Model dan metadatanya disimpan ke `ML/api/artifacts/model.joblib` dan `ML/api/artifacts/features.json`. Jika `ML/api/data/lettuce.csv` belum tersedia, script menggunakan dataset sample deterministik.
-
-CSV Lettuce Growth Days yang digunakan memiliki kolom `Plant_ID`, `Temperature (°C)`, `Humidity (%)`, `TDS Value (ppm)`, `pH Level`, dan `Growth Days`. Script memetakan kolom sensor ke fitur model dan menghitung `days_left` sebagai hari Growth Days maksimum per tanaman dikurangi Growth Days saat ini. Dengan demikian, label mengasumsikan catatan terakhir tiap tanaman adalah akhir siklus/panen. Evaluasi memisahkan data berdasarkan `Plant_ID` agar baris dari tanaman yang sama tidak bocor ke data uji.
-
-## 3. Jalankan API prediksi
-
-Buka terminal PowerShell baru dari folder root repository, aktifkan virtual environment, lalu jalankan:
+## Jalankan backend
 
 ```powershell
 .\ML\api\.venv\Scripts\Activate.ps1
 python ML/api/app.py
 ```
 
-API berjalan di `http://127.0.0.1:5057`. Biarkan terminal ini tetap terbuka. Endpoint `/health` dapat digunakan untuk memeriksa apakah model telah dimuat.
+Flask mendengarkan pada port 8000 secara default. Endpoint `GET /api/health` menampilkan status backend dan model. Prefix `/api` menjadi API untuk Flutter; request CRUD membutuhkan `Authorization: Bearer <Firebase ID token>`.
 
-## 4. Uji prediksi
+Endpoint utama:
 
-Di terminal PowerShell lain, kirim request ke endpoint `/predict`:
+- `POST /api/predict` — hitung prediksi dan simpan hasilnya.
+- `GET /api/predictions?limit=50` — riwayat prediksi pengguna; detail per ID mendukung GET, PUT, PATCH, DELETE.
+- `/api/sensor` — simpan dan baca pembacaan sensor; detail per ID mendukung GET, PUT, PATCH, DELETE.
+- `GET /api/sensor/latest` — sensor terbaru pengguna.
+- `POST /api/devices` — daftarkan fingerprint token FCM.
+
+Data antar pengguna dipisahkan berdasarkan UID yang diambil dari Firebase ID token yang telah diverifikasi server. Client tidak dapat memilih UID target lewat payload. Token FCM mentah juga tidak disimpan.
+
+## Jalankan tes
 
 ```powershell
-$body = @{
-	umur_hst = 20
-	suhu = 23
-	kelembapan = 75
-	tds = 700
-	ph = 6
-} | ConvertTo-Json
-
-Invoke-RestMethod -Uri http://127.0.0.1:5057/predict -Method Post -ContentType 'application/json' -Body $body
+.\ML\api\.venv\Scripts\python.exe -m unittest ML.api.test_app -v
 ```
 
-Respons mencakup `days_left` (perkiraan hari menuju panen), `estimated_total_hst`, `harvest_date`, dan `ready`. Nilai input harus berada dalam rentang berikut:
+Tes memakai SQLite sementara dan verifier/predictor tiruan; tes tidak memerlukan Firebase credential atau MySQL aktif.
 
-| Parameter | Rentang |
-|---|---:|
-| `umur_hst` | 1–45 |
-| `suhu` | 10–40 °C |
-| `kelembapan` | 30–100% |
-| `tds` | 200–1500 ppm |
-| `ph` | 4–9 |
+## Artefak ML
 
-API dikonfigurasi untuk menerima koneksi lokal (`127.0.0.1`) dan ditujukan untuk dipanggil Laravel di mesin yang sama.
+Model terlatih berada di `ML/api/artifacts/*.joblib`. Versi numpy/scikit-learn/xgboost dipin dalam `requirements.txt`; gunakan versi tersebut saat memuat artefak. Untuk melatih ulang, ikuti instruksi di `train.py` dan verifikasi hasil sebelum mengganti artefak repository.

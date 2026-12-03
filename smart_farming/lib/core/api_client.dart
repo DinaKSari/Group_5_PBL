@@ -19,7 +19,7 @@ void _notifySessionExpired() {
   sessionExpiredNotifier.value = sessionExpiredNotifier.value + 1;
 }
 
-/// Satu-satunya tempat yang tahu cara memanggil API Laravel: base URL, header,
+/// Satu-satunya tempat yang tahu cara memanggil API Flask: base URL, header,
 /// dan ID token Firebase yang menempel padanya.
 ///
 /// Identitas user TIDAK dikirim sebagai field body/query lagi — server membaca
@@ -120,7 +120,7 @@ class ApiClient {
   }
 
   /// Body JSON, atau `null` kalau server mengirim bukan JSON — misalnya halaman
-  /// HTML ngrok/Laragon saat `artisan serve` mati. Membedakan keduanya di sini
+  /// HTML dari tunnel/server lain saat Flask mati. Membedakan keduanya di sini
   /// mencegah `jsonDecode` melempar di perangkat user.
   static Map<String, dynamic>? jsonBody(http.Response response) {
     final type = response.headers['content-type'] ?? '';

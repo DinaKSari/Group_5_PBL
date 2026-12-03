@@ -1,5 +1,5 @@
 name: smart_farming
-description: "LettuGrow - pencatatan parameter kebun manual + prediksi waktu panen selada berbasis ML (Flutter -> Laravel -> Flask)."
+description: "LettuGrow - aplikasi Flutter dengan backend Flask untuk CRUD MySQL dan prediksi panen selada berbasis ML."
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev

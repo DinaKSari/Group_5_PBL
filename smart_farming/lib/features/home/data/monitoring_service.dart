@@ -49,7 +49,7 @@ class MonitoringData {
   bool get isEmpty => sensor == null && prediction == null;
 }
 
-/// Ambil data dashboard dari backend Laravel: pembacaan sensor terbaru
+/// Ambil data dashboard dari backend Flask: pembacaan sensor terbaru
 /// (GET /api/sensor/latest) + prediksi terakhir (GET /api/predictions?limit=1).
 class MonitoringService {
   MonitoringService({http.Client? client}) : _api = ApiClient(client: client);

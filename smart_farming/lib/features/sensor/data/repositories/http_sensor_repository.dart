@@ -12,7 +12,7 @@ import '../../domain/entities/sensor_entry.dart';
 import '../../domain/repositories/sensor_repository.dart';
 import '../models/sensor_entry_model.dart';
 
-/// Mencatat parameter kebun lewat `POST /api/sensor` (Laravel).
+/// Mencatat parameter kebun lewat `POST /api/sensor` (Flask).
 ///
 /// Tidak ada penulisan lokal: kalau server menolak, angka itu memang tidak
 /// pernah sampai, dan pengguna harus tahu.
@@ -63,7 +63,7 @@ class HttpSensorRepository implements SensorRepository {
     return ServerFailure(_errorMessage(response));
   }
 
-  /// 422 Laravel memakai `errors`, 5xx memakai `message`; keduanya harus
+  /// 422 Flask memakai `errors`, 5xx memakai `message`; keduanya harus
   /// terbaca di perangkat supaya pengguna tahu angka mana yang salah.
   String _errorMessage(http.Response response) {
     final data = ApiClient.jsonBody(response);

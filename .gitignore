@@ -20,6 +20,7 @@ Desktop.ini
 
 # Kredensial & file lokal — ganda dengan .gitignore per folder, ditulis di sini
 # supaya tidak ada jalur lain yang tidak sengaja menampungi file rahasia.
+ML/api/.env
 .env
 .env.*
 !.env.example

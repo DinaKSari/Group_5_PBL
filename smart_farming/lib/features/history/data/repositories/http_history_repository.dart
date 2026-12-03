@@ -10,7 +10,7 @@ import '../../../prediction/domain/entities/prediction_request.dart';
 import '../../domain/entities/history_entry.dart';
 import '../../domain/repositories/history_repository.dart';
 
-/// Riwayat dari backend Laravel (GET /api/predictions).
+/// Riwayat dari Flask backend (GET /api/predictions).
 ///
 /// Server memfilter hasil ke uid dari ID token, jadi tidak ada parameter
 /// `user_uid` di URL. addEntry() sengaja no-op: server sudah menyimpan tiap

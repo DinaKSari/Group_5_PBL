@@ -554,11 +554,11 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
               style: TextStyle(fontSize: 12, color: AppColors.muted),
             ),
             Text(
-              '• Backend Services: Laravel 11 REST API',
+              '• Backend Services: Flask REST API + MySQL',
               style: TextStyle(fontSize: 12, color: AppColors.muted),
             ),
             Text(
-              '• Machine Learning: Flask Microservice & Scikit-learn',
+              '• Machine Learning: Scikit-learn & XGBoost',
               style: TextStyle(fontSize: 12, color: AppColors.muted),
             ),
             Text(

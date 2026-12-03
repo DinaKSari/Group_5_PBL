@@ -4,7 +4,11 @@ Target: menjadikan project **layak dipublikasikan ke user nyata** dengan anggara
 Dokumen ini adalah rencana kerja; daftar langkah manual yang hanya bisa dikerjakan manusia
 ada di [`RUNBOOK_MANUAL.md`](RUNBOOK_MANUAL.md).
 
-Terakhir diperbarui: 2026-11-16. Semua referensi baris kode sudah diverifikasi pada tanggal ini.
+Catatan historis sampai 2026-11-16. Bagian yang menyebut Laravel/Filament menggambarkan
+implementasi lama dan bukan instruksi menjalankan aplikasi saat ini. Per 2026-12-03,
+backend aktif adalah Flask tunggal di `ML/api` (Firebase auth, CRUD MySQL, dan inferensi ML).
+Gunakan [`HowToRun.md`](../HowToRun.md) untuk setup dan [`README.md`](../README.md) untuk
+kontrak endpoint saat ini.
 
 ---
 

@@ -92,20 +92,18 @@ powershell -ExecutionPolicy Bypass -File tool/run_android.ps1 -StartBackend
 
 Skrip ini (`tool/run_android.ps1`):
 
-1. memeriksa Flask ML (5000) dan Laravel API (8000); `-StartBackend` menyalakan yang mati
-   di jendela terminal baru, `-CheckOnly` hanya memeriksa tanpa launch;
+1. memeriksa Flask API (8000); `-StartBackend` menyalakan Flask bila mati, `-CheckOnly` hanya
+  memeriksa tanpa launch;
 2. memasang `adb reverse tcp:8000 tcp:8000`;
 3. menjalankan `flutter run`.
 
 Karena forwarding ADB, HP mengakses laptop sebagai `127.0.0.1:8000` (default
 `ApiConfig.baseUrl`), jadi koneksi backend tidak bergantung ke IP laptop maupun Wi-Fi —
 tetap jalan di jaringan yang memblokir komunikasi antar perangkat (client isolation) dan
-saat berpindah jaringan. `SERVER_HOST=0.0.0.0` di `backend/.env` membuat Laravel bind ke
-semua interface, sehingga jalur kabel tanpa flag `--host` pun tetap tersedia.
+saat berpindah jaringan. Flask memakai `HOST=0.0.0.0` dari `ML/api/.env` untuk koneksi perangkat.
 
-> Halaman prediksi butuh Flask ML menyala. Kalau Flask mati, Laravel membalas 503 dan
-> aplikasi menampilkan "Layanan prediksi ML tidak dapat dihubungi." Aplikasi **tidak**
-> lagi menyamakan kondisi itu dengan data simulasi.
+> Halaman prediksi membutuhkan Flask API menyala. Kalau backend mati, aplikasi menampilkan
+> pesan server tidak terjangkau dan **tidak** menyamakan kondisi itu dengan data simulasi.
 
 Menjalankan tanpa kabel (HP & laptop harus saling terjangkau; tidak berlaku di Wi-Fi kampus):
 
@@ -158,18 +156,15 @@ bisa dibuktikan di perangkat). `usesCleartextTraffic` kini hanya ada di
 | `test/prediction_test.dart` | FakePredictionRepository sukses/heuristik/failure + contract kolom `toMap` |
 | `test/history_test.dart` | Entity `HistoryEntry` + kontrak repository (add, seed, immutable) |
 | `test/notification_contract_test.dart` | Kontrak notification dengan **fake repository tanpa Firebase** (sukses & NetworkFailure) |
-| `test/prediction_http_test.dart` | Kontrak kegagalan `HttpPredictionRepository`: 503 memakai pesan Laravel, 422 per-field, backend mati/timeout tanpa data palsu, 201 terparse |
+| `test/prediction_http_test.dart` | Kontrak kegagalan `HttpPredictionRepository`: 503 memakai pesan backend, 422 per-field, backend mati/timeout tanpa data palsu, 201 terparse |
 | `test/remote_settings_test.dart` | Holder Remote Config, prioritas dart-define → Remote Config → default build, banding versi, timeout fetch, banner versi |
 | `test/sensor_entry_test.dart` | Kontrak body `POST /api/sensor` (kolom ML + `source=manual`), guard mode Tamu/nilai di luar rentang, 422/401/socket/timeout, 3 tes widget halaman entri |
 
-## Status Integrasi Berikutnya
+## Integrasi API
 
-- `FakePredictionRepository` → ganti `HttpPredictionRepository` (POST `${ApiConfig.baseUrl}/predict`)
-  cukup di `prediction_providers.dart` — tidak ada file lain yang berubah.
-- `InMemoryHistoryRepository` → sqflite / API riwayat.
-- `DemoAuthRepository` → endpoint `/auth` bila backend sudah ada.
-- Before/after screenshot: perlu emulator Android (`flutter run`), UI tidak berubah oleh
-  refactor ini secara visual (perubahan hanya palet halus login/splash, lihat commit Fase 1).
+Flutter menggunakan Firebase Auth untuk memperoleh ID token. `ApiClient` mengirim token sebagai
+Bearer token ke Flask; Flask memverifikasi token dan memakai UID terverifikasi untuk membatasi
+riwayat prediksi serta data sensor milik pengguna.
 
 ## Screenshot Before/After
 

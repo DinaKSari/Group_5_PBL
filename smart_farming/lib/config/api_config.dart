@@ -3,7 +3,7 @@ import 'package:flutter/foundation.dart';
 import '../core/remote_settings.dart';
 
 abstract final class ApiConfig {
-  /// Base URL REST API backend Laravel (Flask hanya boleh diakses oleh Laravel).
+  /// Base URL REST API Flask untuk autentikasi, CRUD, dan inferensi ML.
   ///
   /// Prioritas: `--dart-define=API_BASE_URL` (menang, dipakai dev LAN) →
   /// `api_base_url` dari Firebase Remote Config → [buildDefault].
