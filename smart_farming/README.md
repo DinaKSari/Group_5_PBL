@@ -148,7 +148,7 @@ bisa dibuktikan di perangkat). `usesCleartextTraffic` kini hanya ada di
 
 ## Testing (Fase 6)
 
-59 test lulus (`flutter test`):
+80 test lulus (`flutter test`):
 
 | File | Isi |
 | --- | --- |

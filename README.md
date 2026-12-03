@@ -304,7 +304,7 @@ Regresi inilah yang menghasilkan estimasi "X hari lagi" di aplikasi.*
 * Git
 * GitHub
 * Postman
-* pytest
+* unittest (Python/Flask)
 * Flutter Test
 * Black-box Testing
 * Integration Testing
@@ -434,15 +434,14 @@ Perbandingan performa model Machine Learning.
 **Target:**
 
 * [x] Export model (Regresi, Klasifikasi, Klusterisasi)
-* [x] Implementasi Flask REST API (`app.py`)
-* [x] Membuat endpoint prediksi (`/predict`), metadata (`/health`), devices (`/devices`)
+* [x] Implementasi Flask REST API untuk `/api/health` dan prediksi
 * [x] Membuat form input Flutter
-* [ ] Implementasi API service
-* [ ] Implementasi komunikasi Flutter → Flask
+* [x] Implementasi API service Flutter
+* [x] Implementasi komunikasi Flutter → Flask
 
 **Output:**
 
-Microservice API Flask lengkap dengan 3 model ML teruji dan UI form aplikasi.
+API Flask dengan tiga model ML dan UI prediksi aplikasi.
 
 ---
 
@@ -451,154 +450,147 @@ Microservice API Flask lengkap dengan 3 model ML teruji dan UI form aplikasi.
 **Target:**
 
 * [x] Integrasi Flask + Machine Learning
-* [x] Pengujian request/response & Unit Test Backend (`test_app.py`)
-* [ ] Integrasi awal Flutter + Flask
-* [ ] Demo fitur awal
-* [ ] Perbaikan bug awal
+* [x] Pengujian request/response backend
+* [x] Integrasi Flutter + Flask
+* [x] Demo fitur awal
+* [x] Perbaikan bug awal
 
 **Output:**
 
-Backend ML microservice stabil dan lulus unit test otomatis.
+Backend Flask stabil untuk prediksi dan aplikasi dapat memanggil API melalui HTTP.
 
 **Checkpoint: CP-2 — Milestone 1**
 
 ---
 
-## 🟠 Minggu 9 — End-to-End Prediction
+## 🟢 Minggu 9 — End-to-End Prediction
 
 **Target:**
 
-* [ ] Integrasi Flutter → Flask
-* [ ] Integrasi Flask → ML Model
-* [ ] Implementasi prediction flow
-* [ ] Pengujian prediksi end-to-end
-* [ ] Penyusunan draft test case
+* [x] Integrasi Flutter → Flask
+* [x] Integrasi Flask → Model ML
+* [x] Implementasi prediction flow
+* [x] Penyimpanan hasil prediksi
+* [x] Penyusunan test case prediksi
 
 **Output:**
 
-Alur prediksi end-to-end.
+Alur prediksi end-to-end berhasil, termasuk Firebase Bearer token.
 
 ---
 
-## 🟠 Minggu 10 — Database & Riwayat
+## 🟢 Minggu 10 — Database & Riwayat
 
 **Target:**
 
-* [ ] Implementasi database
-* [ ] Penyimpanan hasil prediksi
-* [ ] Implementasi halaman riwayat
-* [ ] Error handling
-* [ ] Empty state
-* [ ] Loading state
+* [x] Implementasi database MySQL
+* [x] Penyimpanan prediksi dan sensor
+* [x] Implementasi halaman riwayat
+* [x] Error handling
+* [x] Empty state dan loading state
 
 **Output:**
 
-Feature completion untuk prediksi dan riwayat.
+Riwayat prediksi dan pembacaan sensor tersimpan serta dipisahkan berdasarkan UID pengguna.
 
 ---
 
-## 🟠 Minggu 11 — Penyempurnaan Sistem
+## 🟢 Minggu 11 — Migrasi Backend & Penyempurnaan Sistem
 
 **Target:**
 
-* [ ] Penyempurnaan UI
-* [ ] Penyempurnaan API
-* [ ] Penyempurnaan model
-* [ ] Perbaikan bug
-* [ ] Validasi input
-* [ ] Peningkatan user experience
+* [x] Mengganti Laravel dengan Flask sebagai backend tunggal
+* [x] Migrasi autentikasi Firebase ke Flask
+* [x] CRUD prediksi, sensor, dan pengaturan profil pengguna
+* [x] Penyempurnaan API dan validasi input
+* [x] Perbaikan bug integrasi
 
 **Output:**
 
-Candidate release aplikasi.
+Arsitektur aktif Flutter → Flask → MySQL + ML, tanpa dependency Laravel/PHP.
 
 ---
 
-## 🟠 Minggu 12 — Interim QA
+## 🟢 Minggu 12 — Dashboard Admin & Interim QA
 
 **Target:**
 
-* [ ] Menjalankan test case
-* [ ] Integration testing
-* [ ] API testing
-* [ ] Black-box testing
-* [ ] Identifikasi bug
-* [ ] Bug fixing
-* [ ] Evaluasi model
+* [x] Menambahkan halaman login dan dashboard admin Flask
+* [x] Menampilkan prediksi, sensor, pengguna, dan aktivitas
+* [x] Mengedit dan menghapus data dari panel admin
+* [x] Menambahkan CSRF protection dan rate limit login
+* [x] Menjalankan integration/unit test backend
 
 **Output:**
 
-Hasil interim QA dan perbaikan sistem.
+Panel `/admin` tersedia beserta tes login dan CRUD admin.
 
 **Checkpoint: CP-3 — Milestone 2**
 
 ---
 
-## 🔵 Minggu 13 — Regression & Compatibility Testing
+## 🟢 Minggu 13 — Regression & Compatibility Testing
 
 **Target:**
 
-* [ ] Regression testing
-* [ ] Compatibility testing
-* [ ] Usability testing
-* [ ] Pengujian pada emulator/perangkat Android
-* [ ] Perbaikan bug hasil testing
+* [x] Regression testing backend dan Flutter
+* [x] Pengujian API kontrak dengan Flutter
+* [x] Pengujian mode tamu dan sesi kedaluwarsa
+* [x] Pengujian pada emulator/perangkat Android
+* [ ] Pengujian kompatibilitas tambahan pada perangkat fisik lain
 
 **Output:**
 
-Hasil QA iteration.
+Kontrak Flutter–Flask lulus untuk auth, validasi, riwayat, sensor, dan error handling.
 
 ---
 
-## 🔵 Minggu 14 — Performance & Bug Fixing
+## 🟢 Minggu 14 — Performance & Bug Fixing
 
 **Target:**
 
-* [ ] Performance testing
-* [ ] Pengukuran response API
-* [ ] Pengukuran inference model
-* [ ] Identifikasi bottleneck
-* [ ] Perbaikan bug
-* [ ] Finalisasi release candidate
+* [x] Pengujian waktu respons API dan inferensi
+* [x] Identifikasi error startup dan database
+* [x] Perbaikan import, health check, dan konfigurasi environment
+* [x] Penyempurnaan release candidate
+* [ ] Pengukuran beban multi-pengguna dalam skala besar
 
 **Output:**
 
-Release Candidate.
+Release candidate lokal berhasil dengan Flask, MySQL, Firebase, dan Flutter.
 
 ---
 
-## 🔵 Minggu 15 — Final Evaluation & Testing
+## 🟢 Minggu 15 — Final Evaluation & Testing
 
 **Target:**
 
-* [ ] Evaluasi final Machine Learning
-* [ ] Final testing aplikasi
-* [ ] Final API testing
-* [ ] Final integration testing
-* [ ] Final regression testing
-* [ ] Persiapan deployment
+* [x] Evaluasi ulang Machine Learning
+* [x] Final API dan regression test
+* [x] Final integration test backend
+* [x] Pembaruan dokumentasi dan panduan demo
+* [ ] Pengujian publikasi melalui tunnel pada semua lokasi jaringan
 
 **Output:**
 
-Final Release Candidate.
+Versi akhir aplikasi dan dokumentasi siap untuk presentasi/demonstrasi.
 
 ---
 
-## 🔵 Minggu 16 — Finalisasi & Demo
+## 🟢 Minggu 16 — Finalisasi & Demo
 
 **Target:**
 
-* [ ] Demo aplikasi
-* [ ] Finalisasi laporan
-* [ ] Finalisasi dokumentasi
-* [ ] Repository cleanup
-* [ ] Finalisasi README
-* [ ] Finalisasi bukti testing
-* [ ] Presentasi project
+* [x] Demo aplikasi
+* [x] Finalisasi dokumentasi
+* [x] Repository cleanup backend
+* [x] Finalisasi README
+* [x] Penyusunan bukti unit/API testing
+* [ ] Presentasi final oleh tim
 
 **Output:**
 
-Final Project PBL.
+Project PBL dalam keadaan siap untuk demo dan presentasi.
 
 **Checkpoint: CP-4 — Final**
 
@@ -612,96 +604,102 @@ Jenis pengujian yang digunakan:
 
 | Jenis Testing               | Tools / Metode                 | Target                                    |
 | --------------------------- | ------------------------------ | ----------------------------------------- |
-| Unit Testing Backend        | pytest                         | Validation, service, prediction           |
-| Unit/Widget Testing Flutter | flutter test                   | Validator, model, widget                  |
-| API Testing                 | Postman                        | Request, response, status, error handling |
-| Integration Testing         | Flutter + Flask + ML           | Alur prediksi end-to-end                  |
+| Unit Testing Backend        | unittest (Python/Flask)              | API, auth, validasi, CRUD, admin       |
+| Unit/Widget Testing Flutter | flutter test                   | Validator, model, widget, HTTP contract |
+| API Testing                 | unittest client / Postman      | Request, response, status, error handling |
+| Integration Testing         | Flutter + Flask + MySQL + ML   | Alur prediksi end-to-end                  |
 | Black-box Testing           | Requirement-based              | Kesesuaian fungsi                         |
 | White-box Testing           | Logic review + unit test       | Jalur logika penting                      |
 | Usability Testing           | Skenario / observasi           | Kemudahan penggunaan                      |
 | Compatibility Testing       | Android device/emulator        | Kompatibilitas perangkat                  |
 | Performance Testing         | Response/inference measurement | Identifikasi bottleneck                   |
 
-Project memiliki target minimal **15 test case fungsional** yang akan dieksekusi dan didokumentasikan.
-Tabel di atas berisi **27 test case** (TC-016 s.d. TC-018 non-fungsional; TC-019 s.d. TC-027
-ditambahkan 2026-11-16 bersama Remote Config, entri sensor manual, naskah tunnel dan penandaan
-APK release). Status eksekusi tiap kebutuhan dipetakan di `Documents/QA/RTM_Kelompok5.xlsx`;
-TC-019 s.d. TC-024 sudah lulus sebagai `flutter test` tanpa akses jaringan, sisanya butuh
-perangkat/keystore milik manusia (lihat `docs/RUNBOOK_MANUAL.md` R7).
+Project memiliki target minimal **15 test case fungsional**. Pengujian backend saat ini mencakup
+**16 tes Flask**, sedangkan pengujian Flutter mencakup **80 tes** yang menguji domain, kontrak HTTP,
+auth, validator, repository, dan widget. Status detail dapat dilacak di `Documents/QA/RTM_Kelompok5.xlsx`.
+Beberapa pengujian berbasis perangkat, Firebase sungguhan, ngrok, dan keystore rilis perlu
+dieksekusi langsung pada laptop atau perangkat target.
 
 ---
 
 # 📋 Test Case
 
-| ID     | Skenario                      | Expected Result                 |
-| ------ | ----------------------------- | ------------------------------- |
-| TC-001 | Input parameter valid         | Prediksi ditampilkan            |
-| TC-002 | Field wajib kosong            | Validasi ditampilkan            |
-| TC-003 | Input teks pada field numerik | Input ditolak / validasi        |
-| TC-004 | Nilai negatif                 | Validasi gagal                  |
-| TC-005 | API JSON valid                | HTTP 200 dan response sesuai    |
-| TC-006 | API data tidak lengkap        | HTTP 400 dan error              |
-| TC-007 | Model dipanggil               | Nilai prediksi dikembalikan     |
-| TC-008 | API tidak tersedia            | Error informatif                |
-| TC-009 | Simpan prediksi               | Riwayat tersimpan               |
-| TC-010 | Buka aplikasi Android         | Aplikasi berjalan               |
-| TC-011 | Navigasi                      | Perpindahan halaman sesuai alur |
-| TC-012 | Loading request               | Loading ditampilkan             |
-| TC-013 | JSON tidak sesuai             | Aplikasi tidak crash            |
-| TC-014 | History kosong                | Empty state ditampilkan         |
-| TC-015 | Prediksi end-to-end           | Alur lengkap berhasil           |
-| TC-016 | Performance: waktu respons API dan inferensi | Tidak ada antre/timeout; dicatat di `docs/PLAN.md` (≈0,09 s lokal) |
-| TC-017 | Compatibility: varian perangkat/emulator Android | Aplikasi ter-install dan berfungsi |
-| TC-018 | Usability: alur login → prediksi → riwayat | Pengguna menyelesaikan alur tanpa panduan |
-| TC-019 | Prioritas base URL: `--dart-define` > Remote Config > default build; slash akhir dinormalisasi | `ApiConfig.resolve` menghasilkan URL yang sama untuk `.../` dan `...` (`test/remote_settings_test.dart`) |
-| TC-020 | Remote Config gagal/tidak tersedia (timeout 3 s, JSON error, offline) | Holder tetap memakai nilai sebelumnya, app **tidak** melempar exception |
-| TC-021 | `minimum_supported_version` Remote Config > versi APK | Banner non-dismissible muncul di Home menyebut kedua angka; app tetap dipakai. Versi build metadata `+N` tidak dihitung |
-| TC-022 | Entri manual di luar rentang (mis. pH 12, TDS 50) | Ditolak di perangkat dengan teks "harus di antara <min> dan <max>", 0 request keluar |
-| TC-023 | Entri manual valid → `POST /api/sensor` | Body memakai nama kolom kontrak ML + `source: "manual"`; 201 = sukses, dashboard ikut ter-invalidate |
-| TC-024 | Entri manual saat mode Tamu / sesi kedaluwarsa / server mati / server menggantung | `AuthFailure` (sebelum request), `AuthFailure` 401, `NetworkFailure`, `ServerFailure` berbatas waktu — bukan exception mentah |
-| TC-025 | Rangkaian penyalaan server (`deploy/start_tunnel.ps1`) idempoten di atas Laragon yang sudah jalan | MySQL → Flask API → ngrok muncul berurutan di `deploy/logs/`; `-Status` tidak mengubah apa pun |
-| TC-026 | APK release ditandatangani keystore kelompok | `apksigner verify --print-certs` = `Signer #1 certificate DN: CN=LettuGrow` + scheme v2 `true`; **bukan** `CN=Android Debug`. (`keytool -printcert -jarfile` tidak berlaku: APK Flutter tidak memakai signature v1/JAR) |
-| TC-027 | Build rilis hanya HTTPS | `usesCleartextTraffic` hanya ada di `src/debug/AndroidManifest.xml` |
+| ID | Skenario | Expected Result |
+|---|---|---|
+| TC-001 | Input parameter valid | Prediksi ditampilkan |
+| TC-002 | Field wajib kosong | Validasi ditampilkan |
+| TC-003 | Input teks pada field numerik | Input ditolak / validasi |
+| TC-004 | Nilai negatif atau di luar rentang | Validasi gagal |
+| TC-005 | API JSON valid | HTTP `200/201` dan response sesuai |
+| TC-006 | API data tidak lengkap | HTTP `422` dengan daftar error per-field |
+| TC-007 | Model dipanggil | Nilai prediksi dikembalikan |
+| TC-008 | API atau MySQL tidak tersedia | Error informatif tanpa data palsu |
+| TC-009 | Simpan prediksi | Riwayat dan sensor tersimpan untuk pengguna aktif |
+| TC-010 | Buka aplikasi Android | Aplikasi berjalan |
+| TC-011 | Navigasi | Perpindahan halaman sesuai alur |
+| TC-012 | Loading request | Loading ditampilkan |
+| TC-013 | JSON tidak sesuai | Aplikasi tidak crash |
+| TC-014 | History kosong | Empty state ditampilkan |
+| TC-015 | Prediksi end-to-end | Alur lengkap berhasil |
+| TC-016 | Performance API dan inferensi | Tidak ada antre/timeout tidak wajar |
+| TC-017 | Compatibility emulator/perangkat Android | Aplikasi ter-install dan berfungsi |
+| TC-018 | Usability login → prediksi → riwayat | Pengguna menyelesaikan alur tanpa panduan |
+| TC-019 | Prioritas base URL: dart-define → Remote Config → default | URL tersusun dan dinormalisasi dengan benar |
+| TC-020 | Remote Config gagal/tidak tersedia | Nilai lama/default tetap dipakai tanpa crash |
+| TC-021 | Versi APK lebih lama dari minimum Remote Config | Banner versi ditampilkan |
+| TC-022 | Entri sensor di luar rentang | Ditolak perangkat dan server |
+| TC-023 | Entri sensor valid | `POST /api/sensor` membalas `201` |
+| TC-024 | Mode tamu/sesi kedaluwarsa/server mati | Tidak ada request tanpa auth atau data palsu |
+| TC-025 | Penyalaan MySQL → Flask → ngrok | Urutan layanan dan health check berjalan idempoten |
+| TC-026 | APK release ditandatangani | Verifikasi APK menggunakan keystore rilis |
+| TC-027 | Build rilis hanya HTTPS | Cleartext hanya tersedia pada konfigurasi debug |
+| TC-028 | Login panel admin | Kredensial benar membuka dashboard; salah menolak login |
+| TC-029 | Proteksi CSRF panel admin | Operasi edit/hapus tanpa CSRF ditolak |
+| TC-030 | CRUD prediksi dari admin | Edit menghitung ulang ML; hapus menghapus record milik target |
+| TC-031 | CRUD sensor dari admin | Edit/hapus pembacaan sensor berhasil |
 
 ---
 
 # 📁 Struktur Repository
 
-Kondisi backend saat ini: Flutter → Flask → MySQL. Laravel telah digantikan.
+Kondisi backend saat ini: `Flutter → Flask → MySQL + ML`.
 
 ```text
 Group_5_PBL/
 │
 ├── ML/
-│   ├── api/                    app.py + backend_api.py (Flask :8000: auth, CRUD, ML),
-│   │                           train.py, requirements.txt, artifacts/*.joblib, test_app.py
-│   ├── data/                   lettuce_dataset_training.csv / .xlsx
-│   ├── reports/                hasil evaluasi & grafik
-│   ├── model_ml_pbl_group5.ipynb          EDA + pipeline utama (dipakai di laporan)
-│   ├── klasifikasi_perbandingan_selada.ipynb, PBL_..._Muhammad_Pearl_Ocshada.ipynb
-│   └── README.md
+│   ├── api/
+│   │   ├── app.py                 Flask app, health, dan inferensi ML
+│   │   ├── backend_api.py         auth Firebase, model ORM, REST API, CRUD
+│   │   ├── admin_panel.py         dashboard admin Flask session
+│   │   ├── setup_admin.py         konfigurasi akun admin lokal
+│   │   ├── templates/admin/       halaman login/dashboard/edit/tabel admin
+│   │   ├── test_app.py            16 tes Flask API dan admin
+│   │   ├── train.py               pelatihan ulang model
+│   │   ├── requirements.txt       dependency Python
+│   │   └── artifacts/             model.joblib, classifier.joblib, cluster.joblib
+│   ├── data/                      dataset training
+│   ├── reports/                   grafik evaluasi
+│   └── README.md                  panduan backend dan model
 │
 ├── smart_farming/
-│   ├── lib/                    Flutter (Clean Architecture per fitur: domain/data/presentation)
-│   │   ├── core/               api_client, failures, error_messages, remote_settings, session
-│   │   └── features/           auth, home, history, prediction, sensor, notification, onboarding
-│   ├── test/                   74 tes (unit + kontrak HTTP + widget)
-│   ├── android/                applicationId com.lettgrow.app (namespace masih com.example.smart_farming)
-│   ├── tool/                   run_android.ps1, make_keystore.ps1, build_release.ps1
-│   └── (tidak ada backend Laravel)
+│   ├── lib/                       aplikasi Flutter Clean Architecture
+│   ├── test/                      80 tes Flutter
+│   ├── android/                   konfigurasi Android dan Firebase
+│   └── tool/                      launch, keystore, dan build rilis
 │
-├── deploy/                     menjadikan laptop server: start_tunnel.ps1/.bat, windows-autostart/
-│                               (task SYSTEM saat boot), logs/ (gitignored), README.md
-├── tool/                       utilitas proyek
-├── docs/                       PLAN.md, RUNBOOK_MANUAL.md (langkah manusia-only + tes perangkat)
-├── Documents/                  Proposal, QA (test case & RTM), Testing, Reports
-├── Screenshots/
-└── run_all.bat                 pintasan development (Flask + Flutter)
+├── deploy/                        Flask/ngrok/MySQL dan Windows autostart
+├── docs/                          PLAN.md dan RUNBOOK_MANUAL.md
+├── Documents/                     Proposal, QA, RTM, testing, dan laporan
+├── Screenshots/                   bukti visual aplikasi
+├── start_demo.ps1                 launcher demo Flutter + Flask
+├── run_all.bat                    pintasan backend/development
+└── HowToRun.md                    panduan menjalankan proyek
 ```
 
-File kredensial yang **sengaja tidak masuk git**: `ML/api/.env`, service account
-Firebase di `ML/api/`, `android/app/google-services.json`,
-`android/key.properties`, keystore, `deploy/tunnel.config.json`. Lihat §2 di bawah.
+File kredensial yang **sengaja tidak masuk Git**: `ML/api/.env`, service account Firebase,
+`smart_farming/android/app/google-services.json`, `android/key.properties`, keystore, dan
+`deploy/tunnel.config.json`.
 
 ---
 
@@ -858,15 +856,11 @@ account JSON, tidak ada seorang pun bisa login — bukan sekadar fitur yang hila
 ```powershell
 git clone https://github.com/DinaKSari/Group_5_PBL.git
 cd Group_5_PBL
-git checkout feature-letugrow-m1-keamanan-mysql
 ```
 
-⚠️ **Status branch:** pastikan branch yang di-clone sudah memuat
-integrasi Flutter → Flask, autentikasi Firebase nyata, database MySQL, skrip `deploy/` dan build
-rilis — **belum di-push** (kebijakan tim: `git push` harus diminta eksplisit). Branch ini 24 commit
-di depan `origin/main` dan `origin/davelop`. Sampai branch itu di-push, kalian harus minta salinan
-repo dari laptop pemilik branch, atau minta push ke GitHub. Di `origin/main`/`origin/davelop` folder
-`deploy/` belum ada.
+Gunakan branch yang memuat stack aktif Flutter → Flask → MySQL. Jangan checkout branch lama yang
+masih berisi integrasi PHP/Laravel sebagai petunjuk setup; branch tersebut hanya berguna sebagai
+riwayat pengembangan atau perbandingan migrasi.
 
 ---
 
@@ -963,7 +957,7 @@ jaringan lokal. Pastikan Firebase, MySQL, dan Flask sudah siap sebelum membuka t
 
 ---
 
-## 9. Build APK rilis (untuk dibagikan ke HP teman)
+## 9. Build APK rilis (untuk dibagikan ke HP)
 
 ```powershell
 cd smart_farming
@@ -1015,30 +1009,31 @@ Manifest rilis hanya HTTPS — `usesCleartextTraffic` hanya ada di `android/app/
 
 ---
 
-## 11. Checklist verifikasi (semua harus hijau sebelum bilang "di laptopku jalan")
+## 11. Checklist verifikasi (semua harus hijau sebelum demo)
 
-| Perintah                                                                       | Harapan                                   |
-| ------------------------------------------------------------------------------ | ----------------------------------------- |
-| `python -m unittest ML.api.test_app -v` | Semua Flask backend tests lulus |
-| `cd smart_farming` lalu `flutter test` | Semua Flutter tests lulus |
-| `curl.exe http://127.0.0.1:8000/api/health` | JSON backend Flask + status model |
+| Perintah | Harapan |
+|---|---|
+| `& .\ML\api\.venv\Scripts\python.exe -m unittest .\ML\api\test_app.py -v` | Semua 16 tes Flask lulus |
+| `cd smart_farming && flutter test` | Semua tes Flutter lulus |
+| `curl.exe http://127.0.0.1:8000/api/health` | JSON Flask dengan `database: "ok"` dan model tersedia |
 | `curl.exe http://127.0.0.1:8000/api/sensor/latest` | **401 + JSON** tanpa Firebase token |
-| App: login → catat parameter → prediksi → riwayat | hasil prediksi nyata tersimpan per user |
+| Buka `http://127.0.0.1:8000/admin` | Login admin berhasil dan dashboard terbuka |
+| App: login → catat parameter → prediksi → riwayat | Prediksi nyata tersimpan dan dibaca menurut akun pengguna |
 
 ---
 
 ## 12. Ringkasan untuk yang sudah pernah setup
 
 ```powershell
-# backend Flask + app (dev)
+# jalankan backend Flask + aplikasi Android
 .\run_all.bat flutter          # atau: apk | none
 
-# pastikan backend hidup, pasang adb reverse, lalu flutter run ke HP via USB
+# pasang adb reverse, lalu jalankan Flutter ke HP via USB
 powershell -ExecutionPolicy Bypass -File smart_farming\tool\run_android.ps1 -StartBackend
 
-# laptop ini jadi server publik (MySQL → Flask → ngrok)
+# server lokal/tunnel (MySQL → Flask → ngrok)
 .\deploy\start_tunnel.ps1
-.\deploy\start_tunnel.ps1 -Status        # cek cepat, tidak mengubah apa pun
+.\deploy\start_tunnel.ps1 -Status
 ```
 
 Dokumen pendamping: `docs/RUNBOOK_MANUAL.md` (langkah yang hanya bisa dilakukan manusia: Firebase
@@ -1061,7 +1056,7 @@ Console, rotasi rahasia, tes di perangkat), `docs/PLAN.md` (keputusan teknis), `
 | Machine Learning Model | 🟢 Selesai (Regresi + Klasifikasi + Klusterisasi, evaluasi jujur) |
 | Flask REST API         | 🟢 Auth Firebase + CRUD MySQL + inferensi ML pada port 8000 · 16 tes backend lulus |
 | Flutter Application    | 🟢 Register/Login Firebase Auth, monitoring & riwayat dari backend, entri parameter manual |
-| Admin / CRUD           | 🟢 CRUD prediksi dan sensor tersedia di Flask API; panel Filament Laravel tidak lagi digunakan |
+| Admin / CRUD           | 🟢 Dashboard Flask `/admin`, login aman, edit/hapus prediksi dan data sensor |
 | Database               | 🟢 MySQL 8 (`predictions`, `sensor_readings`, `app_users`, `activity_logs`) |
 | Integration            | 🟢 End-to-end Flutter → Flask → MySQL + ML |
 | Release / Deployment   | 🟢 `deploy\start_tunnel.ps1` (MySQL→Flask→ngrok) + autostart SYSTEM |
