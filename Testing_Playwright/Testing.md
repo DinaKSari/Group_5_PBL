@@ -132,7 +132,7 @@ $auth = Invoke-RestMethod -Uri "https://identitytoolkit.googleapis.com/v1/accoun
 $token = $auth.idToken
 ```
 
-![Pengambilan Firebase ID token akun demo](image-10.png)
+![Pengambilan Firebase ID token akun demo]![alt text](image-14.png)
 
 #### Langkah E — Uji endpoint dengan token
 ```powershell
