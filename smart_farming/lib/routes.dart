@@ -8,6 +8,7 @@ import 'features/auth/presentation/pages/register_page.dart';
 import 'features/history/presentation/pages/history_page.dart';
 import 'features/home/presentation/pages/home_page.dart';
 import 'features/onboarding/presentation/pages/splash_page.dart';
+import 'features/notification/presentation/pages/notification_mailbox_page.dart';
 import 'features/prediction/presentation/pages/prediction_page.dart';
 import 'features/profile/presentation/pages/profile_page.dart';
 import 'features/sensor/presentation/pages/sensor_entry_page.dart';
@@ -20,6 +21,7 @@ abstract final class AppRoutes {
   static const dashboard = '/dashboard';
   static const prediksi = '/prediksi';
   static const riwayat = '/riwayat';
+  static const notifications = '/notifications';
   static const profile = '/profile';
 
   /// Entri manual parameter kebun (keputusan P4). Route push, bukan tab:
@@ -43,12 +45,18 @@ final _privateLocations = {
   AppRoutes.home,
   AppRoutes.prediksi,
   AppRoutes.riwayat,
+  AppRoutes.notifications,
   AppRoutes.sensor,
 };
 
 /// Mode Tamu boleh melihat tiga tab (read-only, ditolak di layer data), tapi
 /// tidak boleh mencatat parameter kebun: tanpa akun tidak ada pemilik baris.
-const _guestLocations = {AppRoutes.home, AppRoutes.prediksi, AppRoutes.riwayat};
+const _guestLocations = {
+  AppRoutes.home,
+  AppRoutes.prediksi,
+  AppRoutes.riwayat,
+  AppRoutes.notifications,
+};
 
 /// Murni supaya bisa diuji tanpa widget/Firebase.
 String? redirectLocationFor(String location) {
@@ -95,6 +103,10 @@ final appRouter = GoRouter(
     GoRoute(
       path: AppRoutes.sensor,
       builder: (context, state) => const SensorEntryPage(),
+    ),
+    GoRoute(
+      path: AppRoutes.notifications,
+      builder: (context, state) => const NotificationMailboxPage(),
     ),
     GoRoute(
       path: AppRoutes.dashboard,

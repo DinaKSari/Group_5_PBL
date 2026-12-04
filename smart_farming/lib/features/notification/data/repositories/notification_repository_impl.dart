@@ -1,22 +1,38 @@
+import 'dart:async';
+
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 import '../../../../core/failures.dart';
+import '../../domain/entities/notification_entry.dart';
 import '../../domain/repositories/notification_repository.dart';
+import '../../domain/repositories/notification_mailbox_repository.dart';
 import '../../domain/usecases/notification_route_resolver.dart';
 import '../device_registration_client.dart';
+import 'shared_preferences_notification_mailbox_repository.dart';
 
 /// Top-level background handler — dijalankan di isolate terpisah
 /// tanpa BuildContext. Entry point wajib top-level untuk FCM.
 @pragma('vm:entry-point')
 Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
+  WidgetsFlutterBinding.ensureInitialized();
   try {
     if (Firebase.apps.isEmpty) {
       await Firebase.initializeApp();
     }
   } catch (_) {}
+
+  try {
+    await SharedPreferencesNotificationMailboxRepository().addNotification(
+      _entryFromMessage(message),
+    );
+  } catch (error, stackTrace) {
+    debugPrint(
+      '[NotificationRepo] Gagal menyimpan notifikasi background: $error\n$stackTrace',
+    );
+  }
 }
 
 /// Implementasi [NotificationRepository] di atas Firebase Cloud Messaging
@@ -26,13 +42,19 @@ class NotificationRepositoryImpl implements NotificationRepository {
     FlutterLocalNotificationsPlugin? localNotifications,
     FirebaseMessaging? messaging,
     DeviceRegistrationClient? deviceClient,
-  })  : _localNotifications = localNotifications ?? FlutterLocalNotificationsPlugin(),
-        _messaging = messaging ?? FirebaseMessaging.instance,
-        _deviceClient = deviceClient ?? DeviceRegistrationClient();
+    NotificationMailboxRepository? mailboxRepository,
+  }) : _localNotifications =
+           localNotifications ?? FlutterLocalNotificationsPlugin(),
+       _messaging = messaging ?? FirebaseMessaging.instance,
+       _deviceClient = deviceClient ?? DeviceRegistrationClient(),
+       _mailboxRepository =
+           mailboxRepository ??
+           SharedPreferencesNotificationMailboxRepository();
 
   final FlutterLocalNotificationsPlugin _localNotifications;
   final FirebaseMessaging _messaging;
   final DeviceRegistrationClient _deviceClient;
+  final NotificationMailboxRepository _mailboxRepository;
 
   String? _currentFcmToken;
 
@@ -49,7 +71,9 @@ class NotificationRepositoryImpl implements NotificationRepository {
     required void Function(String route) onNotificationOpened,
   }) async {
     // 1. Local notifications untuk foreground display
-    const androidSettings = AndroidInitializationSettings('@mipmap/ic_launcher');
+    const androidSettings = AndroidInitializationSettings(
+      '@mipmap/ic_launcher',
+    );
     const initSettings = InitializationSettings(android: androidSettings);
 
     await _localNotifications.initialize(
@@ -64,18 +88,22 @@ class NotificationRepositoryImpl implements NotificationRepository {
 
     await _localNotifications
         .resolvePlatformSpecificImplementation<
-            AndroidFlutterLocalNotificationsPlugin>()
+          AndroidFlutterLocalNotificationsPlugin
+        >()
         ?.createNotificationChannel(_channel);
 
     // 2. Foreground message: tampilkan manual lewat local notification
     FirebaseMessaging.onMessage.listen((RemoteMessage message) {
+      unawaited(_recordIncomingMessage(message));
       final notification = message.notification;
       final targetRoute = routeFromMessage(message.data);
 
-      final title = notification?.title ??
+      final title =
+          notification?.title ??
           message.data['title']?.toString() ??
           'Pengingat Panen Selada';
-      final body = notification?.body ??
+      final body =
+          notification?.body ??
           message.data['body']?.toString() ??
           'Waktunya memantau kondisi selada Anda.';
 
@@ -99,6 +127,7 @@ class NotificationRepositoryImpl implements NotificationRepository {
 
     // 3. Notifikasi dibuka dari background state
     FirebaseMessaging.onMessageOpenedApp.listen((RemoteMessage message) {
+      unawaited(_recordIncomingMessage(message));
       onNotificationOpened(routeFromMessage(message.data));
     });
 
@@ -106,6 +135,7 @@ class NotificationRepositoryImpl implements NotificationRepository {
     try {
       final initialMessage = await _messaging.getInitialMessage();
       if (initialMessage != null) {
+        await _recordIncomingMessage(initialMessage);
         onNotificationOpened(routeFromMessage(initialMessage.data));
       }
     } catch (e) {
@@ -114,6 +144,16 @@ class NotificationRepositoryImpl implements NotificationRepository {
 
     // 5. Token awal + refresh
     return _fetchAndRegisterToken();
+  }
+
+  Future<void> _recordIncomingMessage(RemoteMessage message) async {
+    try {
+      await _mailboxRepository.addNotification(_entryFromMessage(message));
+    } catch (error, stackTrace) {
+      debugPrint(
+        '[NotificationRepo] Gagal menyimpan notifikasi: $error\n$stackTrace',
+      );
+    }
   }
 
   Future<({String? token, Failure? failure})> _fetchAndRegisterToken() async {
@@ -137,7 +177,9 @@ class NotificationRepositoryImpl implements NotificationRepository {
     // ignore: deprecated_member_use
     _messaging.onTokenRefresh.listen((newToken) async {
       _currentFcmToken = newToken;
-      debugPrint('[NotificationRepo] Token FCM diperbarui: ${maskToken(newToken)}');
+      debugPrint(
+        '[NotificationRepo] Token FCM diperbarui: ${maskToken(newToken)}',
+      );
       await _deviceClient.register(newToken);
     });
 
@@ -145,7 +187,8 @@ class NotificationRepositoryImpl implements NotificationRepository {
   }
 
   @override
-  Future<({bool granted, Failure? failure})> requestPermissionAndSubscribe() async {
+  Future<({bool granted, Failure? failure})>
+  requestPermissionAndSubscribe() async {
     try {
       final settings = await _messaging.requestPermission(
         alert: true,
@@ -154,12 +197,15 @@ class NotificationRepositoryImpl implements NotificationRepository {
         provisional: false,
       );
 
-      final granted = settings.authorizationStatus == AuthorizationStatus.authorized ||
+      final granted =
+          settings.authorizationStatus == AuthorizationStatus.authorized ||
           settings.authorizationStatus == AuthorizationStatus.provisional;
 
       if (granted) {
         await _messaging.subscribeToTopic('info-selada');
-        debugPrint('[NotificationRepo] Izin granted & subscribe topik info-selada.');
+        debugPrint(
+          '[NotificationRepo] Izin granted & subscribe topik info-selada.',
+        );
       } else {
         debugPrint('[NotificationRepo] Izin notifikasi tidak diberikan.');
       }
@@ -171,7 +217,9 @@ class NotificationRepositoryImpl implements NotificationRepository {
   }
 
   @override
-  Future<({bool registered, Failure? failure})> registerDevice(String fcmToken) {
+  Future<({bool registered, Failure? failure})> registerDevice(
+    String fcmToken,
+  ) {
     return _deviceClient.register(fcmToken);
   }
 
@@ -186,7 +234,10 @@ class NotificationRepositoryImpl implements NotificationRepository {
       _currentFcmToken = token;
       return (token: token, failure: null);
     } catch (e) {
-      return (token: null, failure: LocalFailure('Token FCM tidak tersedia: $e'));
+      return (
+        token: null,
+        failure: LocalFailure('Token FCM tidak tersedia: $e'),
+      );
     }
   }
 
@@ -200,13 +251,33 @@ class NotificationRepositoryImpl implements NotificationRepository {
 
     if (daysLeft <= 0) {
       title = '🥬 Waktunya Panen Selada!';
-      body = 'Selada di $location sudah siap panen hari ini! Segera lakukan pemanenan.';
+      body =
+          'Selada di $location sudah siap panen hari ini! Segera lakukan pemanenan.';
     } else if (daysLeft <= 3) {
       title = '⏳ Pengingat Panen: $daysLeft Hari Lagi';
-      body = 'Selada di $location tinggal $daysLeft hari lagi menuju waktu panen optimal.';
+      body =
+          'Selada di $location tinggal $daysLeft hari lagi menuju waktu panen optimal.';
     } else {
       title = '🌱 Prediksi Dicatat ($daysLeft Hari Lagi)';
-      body = 'Tanaman selada di $location diperkirakan panen dalam $daysLeft hari.';
+      body =
+          'Tanaman selada di $location diperkirakan panen dalam $daysLeft hari.';
+    }
+
+    try {
+      final now = DateTime.now();
+      await _mailboxRepository.addNotification(
+        NotificationEntry(
+          id: 'harvest-${now.microsecondsSinceEpoch}',
+          title: title,
+          body: body,
+          createdAt: now,
+          route: '/riwayat',
+        ),
+      );
+    } catch (e, stackTrace) {
+      debugPrint(
+        '[NotificationRepo] Gagal menyimpan notifikasi panen: $e\n$stackTrace',
+      );
     }
 
     try {
@@ -218,7 +289,8 @@ class NotificationRepositoryImpl implements NotificationRepository {
           android: AndroidNotificationDetails(
             'pengingat_panen',
             'Pengingat Panen Selada',
-            channelDescription: 'Notifikasi pengingat panen dan perawatan tanaman selada',
+            channelDescription:
+                'Notifikasi pengingat panen dan perawatan tanaman selada',
             importance: Importance.max,
             priority: Priority.high,
             icon: '@mipmap/ic_launcher',
@@ -232,4 +304,27 @@ class NotificationRepositoryImpl implements NotificationRepository {
       debugPrint('[NotificationRepo] Error showHarvestNotification: $e');
     }
   }
+}
+
+NotificationEntry _entryFromMessage(RemoteMessage message) {
+  final title =
+      message.notification?.title ??
+      message.data['title']?.toString() ??
+      'Pengingat Panen Selada';
+  final body =
+      message.notification?.body ??
+      message.data['body']?.toString() ??
+      'Waktunya memantau kondisi selada Anda.';
+  final sentTime = message.sentTime ?? DateTime.now();
+  final messageId = message.messageId;
+
+  return NotificationEntry(
+    id: messageId == null || messageId.isEmpty
+        ? 'fcm-${sentTime.microsecondsSinceEpoch}-${title.hashCode}-${body.hashCode}'
+        : messageId,
+    title: title,
+    body: body,
+    createdAt: sentTime,
+    route: routeFromMessage(message.data),
+  );
 }
