@@ -1,0 +1,16 @@
+{% extends 'admin/base.html' %}
+{% block title %}Data Sensor · LettuGrow{% endblock %}
+{% block content %}
+  <h1>Data Sensor</h1>
+  <p class="muted">Menampilkan maksimal 200 data terbaru.</p>
+  <div class="table-wrap"><table><thead><tr><th>ID</th><th>Pengguna UID</th><th>Waktu</th><th>Lokasi</th><th>Umur</th><th>Suhu</th><th>Kelembapan</th><th>TDS</th><th>pH</th><th>Sumber</th><th>Aksi</th></tr></thead><tbody>
+  {% for item in records %}
+    <tr><td>{{ item.id }}</td><td>{{ item.user_uid or '-' }}</td><td>{{ item.created_at.strftime('%Y-%m-%d %H:%M') if item.created_at else '-' }}</td><td>{{ item.lokasi or '-' }}</td><td>{{ item.umur_hst }}</td><td>{{ item.suhu }}</td><td>{{ item.kelembapan }}</td><td>{{ item.tds }}</td><td>{{ item.ph }}</td><td>{{ item.source }}</td>
+      <td><div class="actions"><a class="button" href="{{ url_for('admin.edit_sensor', record_id=item.id) }}">Edit</a>
+        <form method="post" action="{{ url_for('admin.delete_sensor', record_id=item.id) }}" onsubmit="return confirm('Hapus data sensor ini?')">
+          <input type="hidden" name="csrf_token" value="{{ admin_csrf_token() }}"><button class="danger" type="submit">Hapus</button>
+        </form></div></td>
+    </tr>
+  {% else %}<tr><td colspan="11">Belum ada data sensor.</td></tr>{% endfor %}
+  </tbody></table></div>
+{% endblock %}

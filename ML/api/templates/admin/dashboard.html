@@ -1,0 +1,18 @@
+{% extends 'admin/base.html' %}
+{% block title %}Dashboard Admin · LettuGrow{% endblock %}
+{% block content %}
+  <h1>Dashboard</h1>
+  <div class="cards">
+    <div class="card"><span>Pengguna terdaftar</span><strong>{{ stats.users }}</strong></div>
+    <div class="card"><span>Total prediksi</span><strong>{{ stats.predictions }}</strong></div>
+    <div class="card"><span>Data sensor</span><strong>{{ stats.sensors }}</strong></div>
+  </div>
+  <section class="panel">
+    <h2>Aktivitas terbaru</h2>
+    {% if recent %}
+      <div class="table-wrap"><table><thead><tr><th>Waktu</th><th>Event</th><th>Deskripsi</th><th>IP</th></tr></thead><tbody>
+      {% for item in recent %}<tr><td>{{ item.created_at.strftime('%Y-%m-%d %H:%M') if item.created_at else '-' }}</td><td>{{ item.event }}</td><td>{{ item.description }}</td><td>{{ item.ip_address or '-' }}</td></tr>{% endfor %}
+      </tbody></table></div>
+    {% else %}<p class="muted">Belum ada aktivitas tercatat.</p>{% endif %}
+  </section>
+{% endblock %}

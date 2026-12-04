@@ -139,7 +139,7 @@ void main() {
       expect(client.sent!['source'], 'manual');
     });
 
-    test('422 Laravel: pesan validasi ikut sampai ke perangkat', () async {
+    test('422: pesan validasi ikut sampai ke perangkat', () async {
       final client = _StubClient(
         422,
         '{"message":"The given data was invalid.","errors":{"ph":["The ph must be between 4 and 9."]}}',

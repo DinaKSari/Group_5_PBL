@@ -1,0 +1,20 @@
+{% extends 'admin/base.html' %}
+{% block title %}Data Prediksi · LettuGrow{% endblock %}
+{% block content %}
+  <h1>Data Prediksi</h1>
+  <p class="muted">Menampilkan maksimal 200 data terbaru. Menghapus data di sini tidak menghapus catatan sensor terkait.</p>
+  <div class="table-wrap"><table><thead><tr><th>ID</th><th>Pengguna UID</th><th>Lokasi</th><th>Input</th><th>Parameter (umur/suhu/RH/TDS/pH)</th><th>Hari panen</th><th>Aksi</th></tr></thead><tbody>
+  {% for item in records %}
+    <tr>
+      <td>{{ item.id }}</td><td>{{ item.user_uid or '-' }}</td><td>{{ item.lokasi }}</td>
+      <td>{{ item.tanggal_input or '-' }}</td>
+      <td>{{ item.umur_hst }} / {{ item.suhu }} / {{ item.kelembapan }} / {{ item.tds }} / {{ item.ph }}</td>
+      <td>{{ item.days_left }} hari · {{ item.harvest_date }}</td>
+      <td><div class="actions"><a class="button" href="{{ url_for('admin.edit_prediction', record_id=item.id) }}">Edit</a>
+        <form method="post" action="{{ url_for('admin.delete_prediction', record_id=item.id) }}" onsubmit="return confirm('Hapus prediksi ini?')">
+          <input type="hidden" name="csrf_token" value="{{ admin_csrf_token() }}"><button class="danger" type="submit">Hapus</button>
+        </form></div></td>
+    </tr>
+  {% else %}<tr><td colspan="7">Belum ada data prediksi.</td></tr>{% endfor %}
+  </tbody></table></div>
+{% endblock %}

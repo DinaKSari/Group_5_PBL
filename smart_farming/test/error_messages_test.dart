@@ -99,7 +99,7 @@ void main() {
 
   test('kalimat pengguna bebas angka status dan istilah teknis', () {
     final teknis = RegExp(
-        r'[0-9]|HTTP|status|exception|socket|timeout|backend|laravel|flask|api',
+        r'[0-9]|HTTP|status|exception|socket|timeout|backend|flask|api',
         caseSensitive: false);
     for (final kalimat in _semuaKalimat) {
       expect(kalimat, isNot(matches(teknis)), reason: kalimat);
@@ -145,7 +145,7 @@ void main() {
     expect(failure!.message, ErrorMessages.serverBusy);
   });
 
-  test('Sensor 422 tetap menampilkan pesan kolom dari Laravel', () async {
+  test('Sensor 422 tetap menampilkan pesan validasi per kolom', () async {
     Session.isGuest = false;
     final repo = HttpSensorRepository(
         client: _StubResponse(

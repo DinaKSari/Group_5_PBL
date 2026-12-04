@@ -348,21 +348,36 @@ class HeaderTile extends ConsumerWidget {
               ],
             ),
           ),
-          IconButton(
-            onPressed: () {}, // Dikosongkan sementara untuk pembetulan lonceng berikutnya
-            tooltip: 'Notifikasi',
-            style: IconButton.styleFrom(
-              backgroundColor: Colors.white,
-              foregroundColor: AppColors.primary,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-            ),
-            icon: const Icon(
-              Icons.notifications_outlined,
-              color: AppColors.primary,
-              size: 22,
-            ),
+          Builder(
+            builder: (context) {
+              final notifications = ref.watch(notificationMailboxProvider);
+              final unreadCount = notifications.maybeWhen(
+                data: (entries) =>
+                    entries.where((entry) => !entry.isRead).length,
+                orElse: () => 0,
+              );
+
+              return IconButton(
+                onPressed: () => context.push(AppRoutes.notifications),
+                tooltip: 'Notifikasi',
+                style: IconButton.styleFrom(
+                  backgroundColor: Colors.white,
+                  foregroundColor: AppColors.primary,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+                icon: Badge(
+                  isLabelVisible: unreadCount > 0,
+                  label: Text(unreadCount > 99 ? '99+' : '$unreadCount'),
+                  child: const Icon(
+                    Icons.notifications_outlined,
+                    color: AppColors.primary,
+                    size: 22,
+                  ),
+                ),
+              );
+            },
           ),
         ],
       ),

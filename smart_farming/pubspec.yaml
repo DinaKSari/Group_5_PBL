@@ -1,5 +1,5 @@
 name: smart_farming
-description: "LettuGrow - pencatatan parameter kebun manual + prediksi waktu panen selada berbasis ML (Flutter -> Laravel -> Flask)."
+description: "LettuGrow - aplikasi Flutter dengan backend Flask untuk CRUD MySQL dan prediksi panen selada berbasis ML."
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
@@ -44,10 +44,12 @@ dependencies:
   flutter_local_notifications: ^22.3.2
   firebase_auth: ^7.0.1
   firebase_remote_config: ^7.0.1
+  shared_preferences: ^2.5.3
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
+  shared_preferences_platform_interface: ^2.4.2
 
   # The "flutter_lints" package below contains a set of recommended lints to
   # encourage good coding practices. The lint set provided by the package is
