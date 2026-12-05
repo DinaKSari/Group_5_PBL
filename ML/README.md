@@ -1,6 +1,6 @@
 # Backend Flask dan Model ML LettuGrow
 
-`ML/api` berisi backend tunggal untuk aplikasi Flutter: REST API, verifikasi token Firebase, CRUD MySQL, serta inferensi model regresi, klasifikasi, dan clustering. Laravel tidak diperlukan.
+`ML/api` berisi backend tunggal untuk aplikasi Flutter: REST API, verifikasi token Firebase, CRUD MySQL, serta inferensi model regresi dan klasifikasi. Laravel tidak diperlukan.
 
 ## Setup lokal (Windows)
 
@@ -42,4 +42,4 @@ Tes memakai SQLite sementara dan verifier/predictor tiruan; tes tidak memerlukan
 
 ## Artefak ML
 
-Model terlatih berada di `ML/api/artifacts/*.joblib`. Versi numpy/scikit-learn/xgboost dipin dalam `requirements.txt`; gunakan versi tersebut saat memuat artefak. Untuk melatih ulang, ikuti instruksi di `train.py` dan verifikasi hasil sebelum mengganti artefak repository.
+Model regresi dan klasifikasi terlatih berada di `ML/api/artifacts/*.joblib`. Versi numpy/scikit-learn/xgboost dipin dalam `requirements.txt`; gunakan versi tersebut saat memuat artefak. Untuk melatih ulang, ikuti instruksi di `train.py` dan verifikasi hasil sebelum mengganti artefak repository.

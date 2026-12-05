@@ -3,12 +3,14 @@ import tempfile
 import unittest
 from pathlib import Path
 import re
+from unittest.mock import patch
 
 from werkzeug.security import generate_password_hash
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from app import app
+from backend_api import verify_firebase_id_token
 
 
 class FlaskBackendTestCase(unittest.TestCase):
@@ -51,7 +53,6 @@ class FlaskBackendTestCase(unittest.TestCase):
             "harvest_date": "2026-01-08",
             "ready": False,
             "classification": {"stage_id": 1, "growth_stage": "Vegetatif (Pembesaran)"},
-            "clustering": {"cluster_id": 0, "profile": {"description": "Seimbang"}},
             "features_used": features,
         }
 
@@ -67,7 +68,20 @@ class FlaskBackendTestCase(unittest.TestCase):
     def test_health_reports_flask_backend(self):
         response = self.client.get("/api/health")
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.get_json()["backend"], "flask")
+        body = response.get_json()
+        self.assertEqual(body["backend"], "flask")
+        self.assertEqual(set(body["models_loaded"]), {"regression", "classification"})
+
+    def test_firebase_project_mismatch_is_server_configuration_error(self):
+        credentials = Path(self.temp_dir.name) / "service-account.json"
+        credentials.write_text('{"project_id":"lettgrow"}', encoding="utf-8")
+
+        with patch.dict("os.environ", {
+            "FIREBASE_CREDENTIALS": str(credentials),
+            "FIREBASE_PROJECT_ID": "smart-farming-683ec",
+        }):
+            with self.assertRaisesRegex(RuntimeError, "firebase_project_mismatch"):
+                verify_firebase_id_token("not-a-real-token")
 
     def test_protected_api_requires_firebase_bearer_token(self):
         response = self.client.get("/api/predictions")
@@ -97,7 +111,7 @@ class FlaskBackendTestCase(unittest.TestCase):
         self.assertEqual(body["harvest_date"], "2026-01-08")
         self.assertEqual(body["lokasi"], "Greenhouse A")
         self.assertIn("classification", body)
-        self.assertIn("clustering", body)
+        self.assertNotIn("clustering", body)
         self.assertIn("id", body)
 
         history = self.client.get("/api/predictions", headers=self.auth()).get_json()["data"]

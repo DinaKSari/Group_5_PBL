@@ -2,7 +2,6 @@
 Training pipeline untuk Machine Learning:
 1. Regresi      : Estimasi hari menuju panen (days_left)
 2. Klasifikasi  : Prediksi fase pertumbuhan / kesiapan panen (Semai, Vegetatif, Siap Panen)
-3. Klusterisasi : Segmentasi profil mikroklimat lingkungan tanaman selada (Cosine K-Means)
 
 Catatan metodologis (audit leakage - B1):
     Label `stage_class` adalah fungsi deterministik dari `umur_hst` (lihat
@@ -43,16 +42,12 @@ from sklearn.metrics import (
     recall_score,
     roc_auc_score,
     roc_curve,
-    silhouette_score,
 )
 from sklearn.model_selection import StratifiedKFold, cross_val_score, train_test_split
 from sklearn.naive_bayes import GaussianNB
 from sklearn.neighbors import KNeighborsClassifier
-from sklearn.pipeline import Pipeline
-from sklearn.preprocessing import StandardScaler, label_binarize
+from sklearn.preprocessing import label_binarize
 from sklearn.svm import SVC
-
-from cosine_kmeans import SphericalKMeans
 
 try:
     from xgboost import XGBClassifier, XGBRegressor
@@ -285,91 +280,7 @@ def train_and_evaluate():
     env_only_acc = float(accuracy_score(yce_test, env_only.predict(Xe_test)))
 
     # ==========================================
-    # 3. KLUSTERISASI (COSINE K-MEANS) + ELBOW/SILHOUETTE
-    # ==========================================
-    # ENV_FEATURES distandardisasi sebelum Cosine K-Means agar perbedaan satuan
-    # fitur tidak mendominasi arah vektor. Estimator menormalisasi tiap baris dan
-    # centroid, lalu melakukan assignment berdasarkan cosine similarity.
-    X_env = df[ENV_FEATURES]
-    scaler = StandardScaler().fit(X_env)
-    X_env_scaled = scaler.transform(X_env)
-    X_env_unit = SphericalKMeans._normalize(X_env_scaled)
-    k_range = range(2, 9)
-
-    # Pemilihan k. Setelah scaling dan metrik cosine, silhouette tetap relatif
-    # rendah: mikroklimat lingkungan bersifat KONTINU, bukan grup diskret yang
-    # ketat. Maka argmax-silhouette bebas akan mengejar noise (k besar). Untuk
-    # segmentasi yang dapat dibaca petani, k dibatasi ke rentang interpretabel
-    # [2, K_INTERPRETABLE]; silhouette maksimal diambil di dalam rentang itu.
-    K_INTERPRETABLE = 4
-    elbow = []
-    for k in k_range:
-        km = SphericalKMeans(n_clusters=k, random_state=42, n_init=10).fit(X_env_scaled)
-        elbow.append({
-            "k": k,
-            "inertia": round(float(km.inertia_), 4),
-            "silhouette": round(float(silhouette_score(X_env_unit, km.labels_, metric="cosine")), 4),
-        })
-    best_k = max(
-        (e for e in elbow if e["k"] <= K_INTERPRETABLE), key=lambda e: e["silhouette"]
-    )["k"]
-
-    # Pipeline scaler->Cosine K-Means menerima nilai mentah saat inferensi;
-    # scaling dan normalisasi arah dijalankan konsisten dengan proses latih.
-    kmeans_pipe = Pipeline([
-        ("scaler", scaler),
-        ("kmeans", SphericalKMeans(n_clusters=best_k, random_state=42, n_init=10)),
-    ])
-    _timed_fit(kmeans_pipe, X_env, None)
-    cluster_labels = kmeans_pipe.predict(X_env)
-    sil_score = float(silhouette_score(X_env_unit, cluster_labels, metric="cosine"))
-
-    # Referensi global untuk pelabelan relatif (bukan ambang absolut).
-    globe = {
-        "suhu": float(df["suhu"].mean()),
-        "kelembapan": float(df["kelembapan"].mean()),
-        "tds": float(df["tds"].mean()),
-        "ph": float(df["ph"].mean()),
-    }
-
-    cluster_profiles = {}
-    for c in range(best_k):
-        mask = cluster_labels == c
-        sub = df[mask]
-        cluster_profiles[str(c)] = {
-            "count": int(mask.sum()),
-            "avg_suhu": round(float(sub["suhu"].mean()), 1),
-            "avg_kelembapan": round(float(sub["kelembapan"].mean()), 1),
-            "avg_tds": round(float(sub["tds"].mean()), 1),
-            "avg_ph": round(float(sub["ph"].mean()), 2),
-        }
-
-    def describe_cluster(profile):
-        # Label relatif terhadap rata-rata global dataset, bukan ambang absolut.
-        tags = []
-        suhu, hum, tds, ph = (profile["avg_suhu"], profile["avg_kelembapan"],
-                              profile["avg_tds"], profile["avg_ph"])
-        tags.append("Sejuk" if suhu < globe["suhu"] - 0.5 else
-                    "Hangat (transpirasi tinggi)" if suhu > globe["suhu"] + 0.5 else
-                    "Suhu Normal")
-        tags.append("Lembap" if hum > globe["kelembapan"] + 2 else
-                    "Kering" if hum < globe["kelembapan"] - 2 else
-                    "Kelembapan Normal")
-        tags.append("Nutrisi Pekat (TDS tinggi)" if tds > globe["tds"] + 40 else
-                    "Nutrisi Encer (TDS rendah)" if tds < globe["tds"] - 40 else
-                    "Nutrisi Ideal")
-        if ph < globe["ph"] - 0.15:
-            tags.append("pH lebih asam")
-        elif ph > globe["ph"] + 0.15:
-            tags.append("pH lebih basa")
-        return " • ".join(tags)
-
-    for c_id, prof in cluster_profiles.items():
-        prof["description"] = describe_cluster(prof)
-
-
-    # ==========================================
-    # 4. FIGUR EVALUASI (B3) -> ML/reports/
+    # 3. FIGUR EVALUASI (B3) -> ML/reports/
     # ==========================================
     REPORTS.mkdir(parents=True, exist_ok=True)
 
@@ -405,18 +316,7 @@ def train_and_evaluate():
     except Exception:
         pass
 
-    # 4c. Elbow (cosine inertia) + Cosine Silhouette
-    fig, ax1 = plt.subplots(figsize=(6, 4))
-    ks = [e["k"] for e in elbow]
-    ax1.plot(ks, [e["inertia"] for e in elbow], "o-", color="tab:green", label="Cosine inertia (elbow)")
-    ax1.set_xlabel("k"); ax1.set_ylabel("Cosine inertia", color="tab:green")
-    ax2 = ax1.twinx()
-    ax2.plot(ks, [e["silhouette"] for e in elbow], "s--", color="tab:orange", label="Silhouette")
-    ax2.set_ylabel("Silhouette Score", color="tab:orange")
-    ax1.set_title("Pemilihan k - Elbow & Silhouette")
-    fig.tight_layout(); fig.savefig(REPORTS / "elbow_silhouette.png", dpi=130); plt.close(fig)
-
-    # 4d. Feature importance (regresi terpilih)
+    # 3c. Feature importance (regresi terpilih)
     importances = None
     if hasattr(best_reg_model, "feature_importances_"):
         importances = best_reg_model.feature_importances_
@@ -430,18 +330,15 @@ def train_and_evaluate():
         fig.tight_layout(); fig.savefig(REPORTS / "feature_importance.png", dpi=130); plt.close(fig)
 
     # ==========================================
-    # 5. SIMPAN ARTIFAK MODEL & METADATA
+    # 4. SIMPAN ARTIFAK MODEL & METADATA
     # ==========================================
     ARTIFACTS.mkdir(parents=True, exist_ok=True)
     joblib.dump(best_reg_model, ARTIFACTS / "model.joblib")
     joblib.dump(best_cls_model, ARTIFACTS / "classifier.joblib")
-    joblib.dump(kmeans_pipe, ARTIFACTS / "cluster.joblib")
-
     metadata = {
         "dataset_source": source,
         "n_rows": int(len(df)),
         "features": FEATURES,
-        "env_features": ENV_FEATURES,
         "ranges": RANGES,
         "stage_labels": STAGE_LABELS,
         "xgboost_available": HAS_XGBOOST,
@@ -460,22 +357,12 @@ def train_and_evaluate():
             "classification_report": cls_report,
             "metrics": cls_results,
         },
-        "clustering": {
-            "algorithm": f"StandardScaler + Spherical K-Means (cosine similarity, k={best_k})",
-            "distance_metric": "cosine",
-            "k_selection": f"cosine silhouette maksimal dalam rentang interpretabel k=2..{K_INTERPRETABLE} (mikroklimat kontinu)",
-            "n_clusters": best_k,
-            "silhouette_score": round(sil_score, 4),
-            "global_means": {k: round(v, 2) for k, v in globe.items()},
-            "elbow_silhouette": elbow,
-            "profiles": cluster_profiles,
-        },
     }
 
     (ARTIFACTS / "features.json").write_text(json.dumps(metadata, indent=2), encoding="utf-8")
 
     # ==========================================
-    # 6. RINGKASAN KE LAYAR
+    # 5. RINGKASAN KE LAYAR
     # ==========================================
     print(f"\n[TRAIN SUCCESS] Dataset: {source} ({len(df)} rows) | XGBoost: {'ya' if HAS_XGBOOST else 'TIDAK'}")
 
@@ -494,14 +381,8 @@ def train_and_evaluate():
     for row in cm:
         print("   ", [int(v) for v in row])
 
-    print(f"\n--- 3. Klusterisasi (StandardScaler + Cosine K-Means, k optimum={best_k}) ---")
-    print(f"  k terpilih via silhouette maks. | Silhouette k={best_k}: {sil_score:.4f}")
-    for c_id, prof in cluster_profiles.items():
-        print(f"  Cluster {c_id}: {prof['description']} (n={prof['count']}) - "
-              f"Suhu={prof['avg_suhu']}C, Hum={prof['avg_kelembapan']}%, TDS={prof['avg_tds']}, pH={prof['avg_ph']}")
-
     print(f"\n[ARTEFAK] -> {ARTIFACTS}")
-    print(f"[FIGUR]   -> {REPORTS} (confusion_matrix, roc_auc, elbow_silhouette, feature_importance)")
+    print(f"[FIGUR]   -> {REPORTS} (confusion_matrix, roc_auc, feature_importance)")
 
 
 if __name__ == "__main__":

@@ -579,10 +579,9 @@ class SubmitBar extends StatelessWidget {
   }
 }
 
-/// Modal BottomSheet interaktif untuk menampilkan kartu hasil prediksi multi-task:
+/// Modal BottomSheet interaktif untuk menampilkan kartu hasil prediksi:
 /// 1. Estimasi sisa hari & tanggal panen (Regresi)
 /// 2. Fase pertumbuhan tanaman (Klasifikasi)
-/// 3. Profil mikroklimat & rekomendasi nutrisi (Klusterisasi)
 class PredictionResultBottomSheet extends StatelessWidget {
   const PredictionResultBottomSheet({
     super.key,
@@ -785,7 +784,7 @@ class PredictionResultBottomSheet extends StatelessWidget {
           ),
           const SizedBox(height: 14),
 
-          // Fase Pertumbuhan (Klasifikasi) & Kluster Lingkungan
+          // Fase Pertumbuhan (Klasifikasi)
           Row(
             children: [
               // Badge Klasifikasi Fase
@@ -827,52 +826,6 @@ class PredictionResultBottomSheet extends StatelessWidget {
                           fontSize: 13,
                           fontWeight: FontWeight.bold,
                           color: stageColor,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10),
-              // Badge Kluster Lingkungan
-              Expanded(
-                child: Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: AppColors.bg,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: AppColors.border),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Row(
-                        children: [
-                          Icon(
-                            Icons.bubble_chart_outlined,
-                            size: 16,
-                            color: AppColors.primary,
-                          ),
-                          SizedBox(width: 6),
-                          Text(
-                            'Profil Lingkungan',
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: AppColors.muted,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        result.clusterDesc,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.bold,
-                          color: AppColors.text,
                         ),
                       ),
                     ],

@@ -90,7 +90,7 @@ dan pesan bahwa Remote Config dilewati.
    - `FIREBASE_CREDENTIALS=firebase-service-account.json`
    - `DB_DATABASE=smart_farming`, `DB_USERNAME=root`, `DB_PASSWORD=`
 4. Service-account JSON Firebase Admin ditempatkan di `ML/api/firebase-service-account.json` (**jangan di-commit**).
-5. Model ML tersedia di `ML/api/artifacts/` (`model.joblib`, `classifier.joblib`, `cluster.joblib`, `features.json`) — tidak perlu dilatih ulang.
+5. Model ML tersedia di `ML/api/artifacts/` (`model.joblib`, `classifier.joblib`, `features.json`) — tidak perlu dilatih ulang.
 6. Akun dashboard admin dibuat via `setup_admin.py` (hash password disimpan di `.env`, bukan password plaintext).
 
 ### 3. Langkah-Langkah Pengujian Flask

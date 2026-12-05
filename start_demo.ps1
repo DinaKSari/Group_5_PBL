@@ -39,7 +39,7 @@ if (-not (Test-Path -LiteralPath $envFile)) {
 if (-not (Test-Path -LiteralPath $pythonExe)) {
     Stop-DemoSetup 'Virtual environment Python belum tersedia. Buat ML\api\.venv dan pasang ML\api\requirements.txt.'
 }
-foreach ($artifact in @('model.joblib', 'classifier.joblib', 'cluster.joblib')) {
+foreach ($artifact in @('model.joblib', 'classifier.joblib')) {
     if (-not (Test-Path -LiteralPath (Join-Path $apiDir "artifacts\$artifact"))) {
         Stop-DemoSetup "Artefak ML tidak ditemukan: $artifact. Periksa ML\api\artifacts."
     }

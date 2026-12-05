@@ -51,7 +51,6 @@ const _successBody = '''
   "ready": false,
   "current_umur_hst": 30,
   "classification": {"growth_stage": "Vegetatif (Pembesaran)", "stage_id": 1},
-  "clustering": {"cluster_id": 0, "profile": {"avg_suhu": 31.1, "count": 1295}},
   "features_used": {"umur_hst": 30, "suhu": 27.5, "kelembapan": 70, "tds": 800, "ph": 6.5},
   "id": 17,
   "lokasi": "Kebun"
@@ -130,7 +129,7 @@ void main() {
     );
 
     test(
-      '201 dengan payload multi-task terparse menjadi hasil prediksi',
+      '201 dengan payload regresi dan klasifikasi terparse menjadi hasil prediksi',
       () async {
         final repo = HttpPredictionRepository(
           client: _StubClient(201, _successBody),
