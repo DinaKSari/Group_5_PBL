@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -123,6 +125,7 @@ class _PrediksiPageState extends ConsumerState<PrediksiPage> {
         location: request.location ?? '',
         inputDate: request.inputDate ?? result.inputDate,
         daysLeft: result.daysLeft,
+        harvestDate: result.harvestDate,
         parameters: request,
       );
 
@@ -582,7 +585,7 @@ class SubmitBar extends StatelessWidget {
 /// Modal BottomSheet interaktif untuk menampilkan kartu hasil prediksi:
 /// 1. Estimasi sisa hari & tanggal panen (Regresi)
 /// 2. Fase pertumbuhan tanaman (Klasifikasi)
-class PredictionResultBottomSheet extends StatelessWidget {
+class PredictionResultBottomSheet extends StatefulWidget {
   const PredictionResultBottomSheet({
     super.key,
     required this.result,
@@ -596,6 +599,40 @@ class PredictionResultBottomSheet extends StatelessWidget {
   final VoidCallback onViewHistory;
   final VoidCallback onDone;
 
+  @override
+  State<PredictionResultBottomSheet> createState() =>
+      _PredictionResultBottomSheetState();
+}
+
+class _PredictionResultBottomSheetState
+    extends State<PredictionResultBottomSheet> {
+  Timer? _countdownTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    _scheduleCountdownRefresh();
+  }
+
+  void _scheduleCountdownRefresh() {
+    final now = DateTime.now();
+    final nextDay = DateTime(now.year, now.month, now.day + 1);
+    _countdownTimer = Timer(
+      nextDay.difference(now) + const Duration(milliseconds: 100),
+      () {
+        if (!mounted) return;
+        setState(() {});
+        _scheduleCountdownRefresh();
+      },
+    );
+  }
+
+  @override
+  void dispose() {
+    _countdownTimer?.cancel();
+    super.dispose();
+  }
+
   Color _getStageColor(String stage) {
     if (stage.contains('Semai')) return Colors.blue.shade700;
     if (stage.contains('Vegetatif')) return AppColors.primary;
@@ -604,6 +641,8 @@ class PredictionResultBottomSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final result = widget.result;
+    final entry = widget.entry;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final stageColor = _getStageColor(result.growthStage);
     final req = entry.parameters;
@@ -877,7 +916,7 @@ class PredictionResultBottomSheet extends StatelessWidget {
 
           // Action Buttons
           FilledButton.icon(
-            onPressed: onViewHistory,
+            onPressed: widget.onViewHistory,
             style: FilledButton.styleFrom(
               backgroundColor: AppColors.primary,
               minimumSize: const Size.fromHeight(48),
@@ -893,7 +932,7 @@ class PredictionResultBottomSheet extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           OutlinedButton(
-            onPressed: onDone,
+            onPressed: widget.onDone,
             style: OutlinedButton.styleFrom(
               minimumSize: const Size.fromHeight(46),
               side: const BorderSide(color: AppColors.border),

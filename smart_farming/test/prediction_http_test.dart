@@ -47,7 +47,6 @@ const _successBody = '''
 {
   "days_left": 15,
   "estimated_total_hst": 45,
-  "harvest_date": "2026-11-27",
   "ready": false,
   "current_umur_hst": 30,
   "classification": {"growth_stage": "Vegetatif (Pembesaran)", "stage_id": 1},
@@ -128,20 +127,17 @@ void main() {
       },
     );
 
-    test(
-      '201 dengan payload regresi dan klasifikasi terparse menjadi hasil prediksi',
-      () async {
-        final repo = HttpPredictionRepository(
-          client: _StubClient(201, _successBody),
-        );
+    test('201 dengan payload regresi dan klasifikasi terparse menjadi hasil prediksi', () async {
+      final repo = HttpPredictionRepository(
+        client: _StubClient(201, _successBody),
+      );
 
-        final outcome = await repo.predict(_request);
+      final outcome = await repo.predict(_request);
 
-        expect(outcome.failure, isNull);
-        expect(outcome.result, isNotNull);
-        expect(outcome.result!.daysLeft, 15);
-      },
-    );
+      expect(outcome.failure, isNull);
+      expect(outcome.result, isNotNull);
+      expect(outcome.result!.daysLeft, 15);
+    });
 
     test(
       'tanggal hasil memakai tanggal input form, bukan waktu response',

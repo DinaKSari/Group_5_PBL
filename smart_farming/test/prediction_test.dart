@@ -113,6 +113,23 @@ void main() {
       expect(result.isReady, isFalse);
     });
 
+    test('tanggal panen server menjadi acuan countdown dinamis', () {
+      final targetDate = DateTime.now().add(const Duration(days: 30));
+      final result = PredictionResultModel.fromJson({
+        'days_left': 30,
+        'harvest_date':
+            '${targetDate.year.toString().padLeft(4, '0')}-'
+            '${targetDate.month.toString().padLeft(2, '0')}-'
+            '${targetDate.day.toString().padLeft(2, '0')}',
+      }, DateTime.now());
+
+      expect(
+        result.harvestDate,
+        DateTime(targetDate.year, targetDate.month, targetDate.day),
+      );
+      expect(result.daysLeft, 30);
+    });
+
     test('response tanpa days_left ditolak agar tidak dianggap siap panen', () {
       expect(
         () => PredictionResultModel.fromJson(const {}, DateTime(2026, 11, 12)),

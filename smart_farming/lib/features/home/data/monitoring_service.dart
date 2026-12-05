@@ -3,6 +3,7 @@ import 'package:http/http.dart' as http;
 import '../../../core/api_client.dart';
 import '../../../core/error_messages.dart';
 import '../../../core/session.dart';
+import '../../../core/harvest_countdown.dart';
 
 class SensorSnapshot {
   const SensorSnapshot({
@@ -24,16 +25,16 @@ class SensorSnapshot {
 
 class PredictionSnapshot {
   const PredictionSnapshot({
-    required this.daysLeft,
     required this.harvestDate,
     required this.currentHst,
     required this.totalHst,
   });
 
-  final int daysLeft;
   final DateTime harvestDate;
   final double currentHst;
   final int totalHst;
+
+  int get daysLeft => daysUntilHarvest(harvestDate);
 }
 
 class MonitoringData {
@@ -69,7 +70,11 @@ class MonitoringService {
     try {
       final responses = await Future.wait([
         _api.get('/sensor/latest', timeout: _timeout),
-        _api.get('/predictions', query: const {'limit': '1'}, timeout: _timeout),
+        _api.get(
+          '/predictions',
+          query: const {'limit': '1'},
+          timeout: _timeout,
+        ),
       ]);
 
       SensorSnapshot? sensor;
@@ -90,7 +95,9 @@ class MonitoringService {
           suhu: (s['suhu'] as num?)?.toDouble() ?? 0,
           kelembapan: (s['kelembapan'] as num?)?.toDouble() ?? 0,
           lokasi: s['lokasi']?.toString() ?? 'Kebun',
-          updatedAt: DateTime.tryParse(s['created_at']?.toString() ?? '') ?? DateTime.now(),
+          updatedAt:
+              DateTime.tryParse(s['created_at']?.toString() ?? '') ??
+              DateTime.now(),
         );
       }
 
@@ -100,9 +107,11 @@ class MonitoringService {
       if (items.isNotEmpty) {
         final p = items.first as Map<String, dynamic>;
         final params = (p['params'] as Map<String, dynamic>?) ?? const {};
+        final initialDaysLeft = (p['days_left'] as num?)?.toInt() ?? 0;
         prediction = PredictionSnapshot(
-          daysLeft: (p['days_left'] as num?)?.toInt() ?? 0,
-          harvestDate: DateTime.tryParse(p['harvest_date']?.toString() ?? '') ?? DateTime.now(),
+          harvestDate:
+              DateTime.tryParse(p['harvest_date']?.toString() ?? '') ??
+              DateTime.now().add(Duration(days: initialDaysLeft)),
           currentHst: (params['umur_hst'] as num?)?.toDouble() ?? 0,
           totalHst: (p['estimated_total_hst'] as num?)?.toInt() ?? 0,
         );
