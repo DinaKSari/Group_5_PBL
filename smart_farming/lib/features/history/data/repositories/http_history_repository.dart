@@ -16,7 +16,8 @@ import '../../domain/repositories/history_repository.dart';
 /// `user_uid` di URL. addEntry() sengaja no-op: server sudah menyimpan tiap
 /// prediksi saat POST /api/predict.
 class HttpHistoryRepository implements HistoryRepository {
-  HttpHistoryRepository({http.Client? client}) : _api = ApiClient(client: client);
+  HttpHistoryRepository({http.Client? client})
+    : _api = ApiClient(client: client);
 
   final ApiClient _api;
 
@@ -81,10 +82,14 @@ class HttpHistoryRepository implements HistoryRepository {
 
   HistoryEntry _fromJson(Map<String, dynamic> json) {
     final params = (json['params'] as Map<String, dynamic>?) ?? const {};
+    final inputDate =
+        DateTime.tryParse(json['tanggal_input']?.toString() ?? '') ??
+        DateTime.now();
     return HistoryEntry(
       location: json['lokasi']?.toString() ?? 'Kebun',
-      inputDate: DateTime.tryParse(json['tanggal_input']?.toString() ?? '') ?? DateTime.now(),
+      inputDate: inputDate,
       daysLeft: (json['days_left'] as num?)?.toInt() ?? 0,
+      harvestDate: DateTime.tryParse(json['harvest_date']?.toString() ?? ''),
       parameters: PredictionRequest(
         plantAge: (params['umur_hst'] as num?)?.toDouble() ?? 0,
         temperature: (params['suhu'] as num?)?.toDouble() ?? 0,

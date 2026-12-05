@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../../../core/app_colors.dart';
 import '../../../../core/failures.dart';
 import '../../domain/entities/history_entry.dart';
@@ -7,8 +10,29 @@ import '../providers/history_providers.dart';
 
 enum HistoryFilter { semua, siap, tumbuh }
 
-const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
-const _weekdays = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
+const _months = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'Mei',
+  'Jun',
+  'Jul',
+  'Agu',
+  'Sep',
+  'Okt',
+  'Nov',
+  'Des',
+];
+const _weekdays = [
+  'Senin',
+  'Selasa',
+  'Rabu',
+  'Kamis',
+  'Jumat',
+  'Sabtu',
+  'Minggu',
+];
 
 String _fmtShort(DateTime d) => '${d.day} ${_months[d.month - 1]} ${d.year}';
 String _fmtFull(DateTime d) => '${_weekdays[d.weekday - 1]}, ${_fmtShort(d)}';
@@ -23,6 +47,33 @@ class HistoryPage extends ConsumerStatefulWidget {
 class _HistoryPageState extends ConsumerState<HistoryPage> {
   String _query = '';
   HistoryFilter _filter = HistoryFilter.semua;
+  Timer? _countdownTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    _scheduleCountdownRefresh();
+  }
+
+  void _scheduleCountdownRefresh() {
+    _countdownTimer?.cancel();
+    final now = DateTime.now();
+    final nextDay = DateTime(now.year, now.month, now.day + 1);
+    _countdownTimer = Timer(
+      nextDay.difference(now) + const Duration(milliseconds: 100),
+      () {
+        if (!mounted) return;
+        setState(() {});
+        _scheduleCountdownRefresh();
+      },
+    );
+  }
+
+  @override
+  void dispose() {
+    _countdownTimer?.cancel();
+    super.dispose();
+  }
 
   List<HistoryEntry> _visible(List<HistoryEntry> items) {
     final q = _query.trim().toLowerCase();
@@ -32,7 +83,8 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
         HistoryFilter.siap => e.isReady,
         HistoryFilter.tumbuh => !e.isReady,
       };
-      final okQuery = q.isEmpty ||
+      final okQuery =
+          q.isEmpty ||
           e.location.toLowerCase().contains(q) ||
           _fmtShort(e.inputDate).toLowerCase().contains(q) ||
           _fmtFull(e.harvestDate).toLowerCase().contains(q);
@@ -54,7 +106,10 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
               children: [
                 SearchField(onChanged: (v) => setState(() => _query = v)),
                 const SizedBox(height: 10),
-                FilterRow(selected: _filter, onSelected: (f) => setState(() => _filter = f)),
+                FilterRow(
+                  selected: _filter,
+                  onSelected: (f) => setState(() => _filter = f),
+                ),
               ],
             ),
           ),
@@ -83,7 +138,12 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
               data: (items) {
                 final list = _visible(items);
                 if (list.isEmpty) {
-                  return const Center(child: Text('Tidak ada riwayat', style: TextStyle(color: AppColors.muted)));
+                  return const Center(
+                    child: Text(
+                      'Tidak ada riwayat',
+                      style: TextStyle(color: AppColors.muted),
+                    ),
+                  );
                 }
                 return ListView.separated(
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
@@ -107,8 +167,15 @@ class HistoryHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
-      padding: EdgeInsets.fromLTRB(20, MediaQuery.paddingOf(context).top + 16, 20, 20),
-      decoration: const BoxDecoration(gradient: LinearGradient(colors: [Color(0xFF14472C), AppColors.accent])),
+      padding: EdgeInsets.fromLTRB(
+        20,
+        MediaQuery.paddingOf(context).top + 16,
+        20,
+        20,
+      ),
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(colors: [Color(0xFF14472C), AppColors.accent]),
+      ),
       child: const Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -116,11 +183,21 @@ class HistoryHeader extends StatelessWidget {
             children: [
               Icon(Icons.history_rounded, color: Colors.white),
               SizedBox(width: 8),
-              Text('Riwayat Prediksi', style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w800)),
+              Text(
+                'Riwayat Prediksi',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 22,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
             ],
           ),
           SizedBox(height: 4),
-          Text('Rekam jejak estimasi panen selada', style: TextStyle(color: Colors.white70, fontSize: 13)),
+          Text(
+            'Rekam jejak estimasi panen selada',
+            style: TextStyle(color: Colors.white70, fontSize: 13),
+          ),
         ],
       ),
     );
@@ -145,19 +222,35 @@ class SearchField extends StatelessWidget {
         fillColor: isDark ? const Color(0xFF1D2620) : Colors.white,
         isDense: true,
         contentPadding: const EdgeInsets.symmetric(vertical: 14),
-        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: isDark ? const Color(0xFF28382D) : AppColors.border)),
-        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: AppColors.accent)),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(
+            color: isDark ? const Color(0xFF28382D) : AppColors.border,
+          ),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: AppColors.accent),
+        ),
       ),
     );
   }
 }
 
 class FilterRow extends StatelessWidget {
-  const FilterRow({super.key, required this.selected, required this.onSelected});
+  const FilterRow({
+    super.key,
+    required this.selected,
+    required this.onSelected,
+  });
   final HistoryFilter selected;
   final ValueChanged<HistoryFilter> onSelected;
 
-  static const _labels = {HistoryFilter.semua: 'Semua', HistoryFilter.siap: 'Siap Panen', HistoryFilter.tumbuh: 'Masih Tumbuh'};
+  static const _labels = {
+    HistoryFilter.semua: 'Semua',
+    HistoryFilter.siap: 'Siap Panen',
+    HistoryFilter.tumbuh: 'Masih Tumbuh',
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -173,11 +266,15 @@ class FilterRow extends StatelessWidget {
             selectedColor: AppColors.primary,
             backgroundColor: isDark ? const Color(0xFF1D2620) : Colors.white,
             labelStyle: TextStyle(
-              color: selected == e.key ? Colors.white : (isDark ? Colors.white70 : AppColors.text),
+              color: selected == e.key
+                  ? Colors.white
+                  : (isDark ? Colors.white70 : AppColors.text),
               fontSize: 13,
               fontWeight: FontWeight.w600,
             ),
-            side: BorderSide(color: isDark ? const Color(0xFF28382D) : AppColors.border),
+            side: BorderSide(
+              color: isDark ? const Color(0xFF28382D) : AppColors.border,
+            ),
           ),
           const SizedBox(width: 8),
         ],
@@ -201,7 +298,9 @@ class HistoryTile extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: isDark ? const Color(0xFF28382D) : AppColors.border),
+        side: BorderSide(
+          color: isDark ? const Color(0xFF28382D) : AppColors.border,
+        ),
       ),
       child: Theme(
         data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
@@ -215,17 +314,43 @@ class HistoryTile extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(item.location, style: TextStyle(color: isDark ? Colors.white : AppColors.text, fontWeight: FontWeight.w700, fontSize: 15)),
+                    Text(
+                      item.location,
+                      style: TextStyle(
+                        color: isDark ? Colors.white : AppColors.text,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 15,
+                      ),
+                    ),
                     const SizedBox(height: 6),
                     Row(
                       children: [
-                        const Icon(Icons.event_available_outlined, size: 14, color: AppColors.accent),
+                        const Icon(
+                          Icons.event_available_outlined,
+                          size: 14,
+                          color: AppColors.accent,
+                        ),
                         const SizedBox(width: 4),
-                        Flexible(child: Text('Panen: ${_fmtFull(item.harvestDate)}', style: const TextStyle(color: AppColors.accent, fontSize: 12, fontWeight: FontWeight.w600))),
+                        Flexible(
+                          child: Text(
+                            'Panen: ${_fmtFull(item.harvestDate)}',
+                            style: const TextStyle(
+                              color: AppColors.accent,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
                       ],
                     ),
                     const SizedBox(height: 4),
-                    Text('Input: ${_fmtShort(item.inputDate)}', style: const TextStyle(color: AppColors.muted, fontSize: 11)),
+                    Text(
+                      'Input: ${_fmtShort(item.inputDate)}',
+                      style: const TextStyle(
+                        color: AppColors.muted,
+                        fontSize: 11,
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -238,10 +363,19 @@ class HistoryTile extends StatelessWidget {
               spacing: 8,
               runSpacing: 8,
               children: [
-                ParamChip(Icons.calendar_month_outlined, '${p.plantAge.toStringAsFixed(0)} hari'),
+                ParamChip(
+                  Icons.calendar_month_outlined,
+                  '${p.plantAge.toStringAsFixed(0)} hari',
+                ),
                 ParamChip(Icons.thermostat_outlined, '${p.temperature}°C'),
-                ParamChip(Icons.cloud_outlined, '${p.humidity.toStringAsFixed(0)}%'),
-                ParamChip(Icons.science_outlined, '${p.tds.toStringAsFixed(0)} ppm'),
+                ParamChip(
+                  Icons.cloud_outlined,
+                  '${p.humidity.toStringAsFixed(0)}%',
+                ),
+                ParamChip(
+                  Icons.science_outlined,
+                  '${p.tds.toStringAsFixed(0)} ppm',
+                ),
                 ParamChip(Icons.water_drop_outlined, 'pH ${p.ph}'),
               ],
             ),
@@ -264,7 +398,9 @@ class DaysBadge extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: ready ? const [Color(0xFFE08A1E), Color(0xFFF2B04A)] : const [AppColors.primary, AppColors.accent],
+          colors: ready
+              ? const [Color(0xFFE08A1E), Color(0xFFF2B04A)]
+              : const [AppColors.primary, AppColors.accent],
         ),
         borderRadius: BorderRadius.circular(14),
       ),
@@ -274,8 +410,23 @@ class DaysBadge extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Text(ready ? '✓' : '$days', style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w800, height: 1.1)),
-            Text(ready ? 'PANEN' : 'HARI LAGI', style: const TextStyle(color: Colors.white70, fontSize: 8, letterSpacing: 0.5)),
+            Text(
+              ready ? '✓' : '$days',
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 24,
+                fontWeight: FontWeight.w800,
+                height: 1.1,
+              ),
+            ),
+            Text(
+              ready ? 'PANEN' : 'HARI LAGI',
+              style: const TextStyle(
+                color: Colors.white70,
+                fontSize: 8,
+                letterSpacing: 0.5,
+              ),
+            ),
           ],
         ),
       ),
@@ -291,7 +442,10 @@ class ParamChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return DecoratedBox(
-      decoration: BoxDecoration(color: AppColors.chip, borderRadius: BorderRadius.circular(20)),
+      decoration: BoxDecoration(
+        color: AppColors.chip,
+        borderRadius: BorderRadius.circular(20),
+      ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         child: Row(
@@ -299,7 +453,14 @@ class ParamChip extends StatelessWidget {
           children: [
             Icon(icon, size: 14, color: AppColors.primary),
             const SizedBox(width: 4),
-            Text(label, style: const TextStyle(color: AppColors.primary, fontSize: 12, fontWeight: FontWeight.w600)),
+            Text(
+              label,
+              style: const TextStyle(
+                color: AppColors.primary,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
           ],
         ),
       ),

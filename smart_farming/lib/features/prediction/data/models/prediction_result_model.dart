@@ -23,6 +23,7 @@ class PredictionResultModel {
     return PredictionResult(
       daysLeft: days,
       inputDate: inputDate,
+      harvestDate: DateTime.tryParse(json['harvest_date']?.toString() ?? ''),
       growthStage: stage,
       stageId: stageId,
       estimatedTotalHst: totalHst,
