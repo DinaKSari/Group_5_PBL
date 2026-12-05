@@ -844,23 +844,31 @@ class PredictionResultBottomSheet extends StatelessWidget {
               borderRadius: BorderRadius.circular(12),
             ),
             child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceAround,
+              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
               children: [
-                _MiniParam(
-                  icon: Icons.thermostat_outlined,
-                  label: '${req.temperature}°C',
+                Expanded(
+                  child: _MiniParam(
+                    icon: Icons.thermostat_outlined,
+                    label: '${req.temperature.toStringAsFixed(1)}°C',
+                  ),
                 ),
-                _MiniParam(
-                  icon: Icons.cloud_outlined,
-                  label: '${req.humidity.toInt()}%',
+                Expanded(
+                  child: _MiniParam(
+                    icon: Icons.cloud_outlined,
+                    label: '${req.humidity.toInt()}%',
+                  ),
                 ),
-                _MiniParam(
-                  icon: Icons.science_outlined,
-                  label: '${req.tds.toInt()} PPM',
+                Expanded(
+                  child: _MiniParam(
+                    icon: Icons.science_outlined,
+                    label: '${req.tds.toInt()} PPM',
+                  ),
                 ),
-                _MiniParam(
-                  icon: Icons.water_drop_outlined,
-                  label: 'pH ${req.ph}',
+                Expanded(
+                  child: _MiniParam(
+                    icon: Icons.water_drop_outlined,
+                    label: 'pH ${req.ph.toStringAsFixed(1)}',
+                  ),
                 ),
               ],
             ),
@@ -915,15 +923,20 @@ class _MiniParam extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
       children: [
         Icon(icon, size: 16, color: AppColors.primary),
         const SizedBox(width: 4),
-        Text(
-          label,
-          style: const TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
-            color: AppColors.text,
+        Flexible(
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: AppColors.text,
+            ),
           ),
         ),
       ],
