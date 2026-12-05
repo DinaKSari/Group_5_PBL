@@ -155,11 +155,10 @@ Daftar fitur utama tersebut mengacu pada rancangan produk pada proposal PBL.
 
 ## 🧠 Machine Learning
 
-Sistem Machine Learning pada proyek ini mengintegrasikan tiga pilar pemodelan untuk memberikan analisis pertumbuhan selada yang komprehensif:
+Sistem Machine Learning pada proyek ini menggunakan dua model yang mendukung keluaran aplikasi:
 
 1. **Regresi**: Memperkirakan jumlah hari menuju panen (`days_left`) berdasarkan parameter lingkungan dan umur tanaman.
 2. **Klasifikasi**: Mengklasifikasikan fase pertumbuhan / kesiapan panen tanaman (*Semai*, *Vegetatif*, *Siap Panen*).
-3. **Klusterisasi (Clustering)**: Menyegmen profil mikroklimat tanaman hidroponik menjadi 2 zona (Sejuk / Hangat) menggunakan `StandardScaler` + Cosine K-Means.
 
 ### Dataset
 
@@ -194,14 +193,13 @@ Preprocessing & Feature Engineering
    ↓
 Train/Test Split (80:20)
    ↓
-Multi-Task Training:
+Training & Evaluasi Model:
    ├── 1. Regresi (LinearRegression vs RandomForest vs XGBoost)
    ├── 2. Klasifikasi (KNN vs SVM vs Naive Bayes vs RandomForest vs XGBoost)
-   └── 3. Klusterisasi (StandardScaler + Cosine K-Means, k dipilih cosine silhouette → k=2)
    ↓
-Evaluasi & Validasi Model (baseline, CV-F1, confusion matrix, ROC-AUC, elbow+silhouette)
+Evaluasi & Validasi Model (baseline, CV-F1, confusion matrix, ROC-AUC)
    ↓
-Export Artefak Model (model.joblib, classifier.joblib, cluster.joblib)
+Export Artefak Model (model.joblib, classifier.joblib)
    ↓
 Flask REST API Microservice (app.py)
    ↓
@@ -215,8 +213,8 @@ Flutter Mobile App (Smart Farming)
 > 15–35 → Vegetatif, >35 → Siap Panen), sementara `umur_hst` juga menjadi fitur
 > input. Akibatnya tugas klasifikasi **separable sempurna** — akurasi ~1.0 pada
 > Naive Bayes / Random Forest / XGBoost **bukan "penemuan" model**, melainkan
-> konsekuensi definisi label. Nilai tambah ML proyek ini terletak pada **regresi**
-> (estimasi `days_left`) dan **klusterisasi** mikroklimat. Untuk membuktikan hal
+> konsekuensi definisi label. Model aplikasi difokuskan pada **regresi**
+> (estimasi `days_left`) dan **klasifikasi** fase tanaman. Untuk membuktikan hal
 > ini, pipeline menyertakan **baseline** (prediksi kelas mayoritas), **cross-validation
 > stratified 5-fold**, **confusion matrix**, **ROC-AUC (OvR)**, dan varian
 > **ENV-ONLY** (klasifikasi tanpa umur). Seluruh metrik tersimpan di
@@ -256,21 +254,8 @@ Regresi inilah yang menghasilkan estimasi "X hari lagi" di aplikasi.*
 * Model terpilih disimpan ke `artifacts/classifier.joblib` (dipakai hanya sebagai
   pelabelan fase; keputusan panen sesungguhnya dari regresi `days_left`).
 
-#### 3. Pemodelan Klusterisasi (Profil Mikroklimat Lingkungan)
-* **Algoritma**: `StandardScaler` → Cosine K-Means (spherical K-Means). Sampel dan
-   centroid dinormalisasi L2, lalu pengelompokan memakai cosine similarity, bukan
-   jarak Euclidean. Scaling menjaga perbedaan satuan fitur agar tidak mendominasi.
-* **Pemilihan k**: cosine silhouette digunakan untuk memilih nilai dalam rentang
-   interpretabel 2–4 karena mikroklimat bersifat **kontinu**, bukan grup diskret
-   yang ketat → **k = 2** (cosine silhouette **0,3838** pada data training).
-* **Segmentasi (relatif terhadap rata-rata global: suhu 27,1 °C, TDS 599 ppm)**:
-  * `Cluster 0` — **Hangat (transpirasi tinggi)**: suhu ~31,1 °C, n = 1.295.
-  * `Cluster 1` — **Sejuk**: suhu ~21,4 °C, n = 918.
-* Kurva cosine inertia + cosine silhouette tersimpan di `ML/reports/elbow_silhouette.png`;
-   model (pipeline scaler+Cosine K-Means) disimpan ke `artifacts/cluster.joblib`.
-
 **Figur evaluasi** (dihasilkan `python ML/api/train.py`): `ML/reports/confusion_matrix.png`,
-`roc_auc.png`, `elbow_silhouette.png`, `feature_importance.png`.
+`roc_auc.png`, `feature_importance.png`.
 
 ---
 
@@ -433,7 +418,7 @@ Perbandingan performa model Machine Learning.
 
 **Target:**
 
-* [x] Export model (Regresi, Klasifikasi, Klusterisasi)
+* [x] Export model (Regresi dan Klasifikasi)
 * [x] Implementasi Flask REST API untuk `/api/health` dan prediksi
 * [x] Membuat form input Flutter
 * [x] Implementasi API service Flutter
@@ -441,7 +426,7 @@ Perbandingan performa model Machine Learning.
 
 **Output:**
 
-API Flask dengan tiga model ML dan UI prediksi aplikasi.
+API Flask dengan model regresi dan klasifikasi serta UI prediksi aplikasi.
 
 ---
 
@@ -677,7 +662,7 @@ Group_5_PBL/
 │   │   ├── test_app.py            16 tes Flask API dan admin
 │   │   ├── train.py               pelatihan ulang model
 │   │   ├── requirements.txt       dependency Python
-│   │   └── artifacts/             model.joblib, classifier.joblib, cluster.joblib
+│   │   └── artifacts/             model.joblib, classifier.joblib
 │   ├── data/                      dataset training
 │   ├── reports/                   grafik evaluasi
 │   └── README.md                  panduan backend dan model
@@ -1053,7 +1038,7 @@ Console, rotasi rahasia, tes di perangkat), `docs/PLAN.md` (keputusan teknis), `
 | Dataset                | 🟢 Tersedia (`ML/data/lettuce_dataset_training.csv`)      |
 | EDA                    | 🟢 Selesai (`ML/model_ml_pbl_group5.ipynb`)               |
 | Preprocessing          | 🟢 Selesai                                                |
-| Machine Learning Model | 🟢 Selesai (Regresi + Klasifikasi + Klusterisasi, evaluasi jujur) |
+| Machine Learning Model | 🟢 Selesai (Regresi + Klasifikasi, evaluasi jujur) |
 | Flask REST API         | 🟢 Auth Firebase + CRUD MySQL + inferensi ML pada port 8000 · 16 tes backend lulus |
 | Flutter Application    | 🟢 Register/Login Firebase Auth, monitoring & riwayat dari backend, entri parameter manual |
 | Admin / CRUD           | 🟢 Dashboard Flask `/admin`, login aman, edit/hapus prediksi dan data sensor |

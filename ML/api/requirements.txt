@@ -1,5 +1,5 @@
 # Versi di bawah ini = versi yang dipakai melatih & memuat ML/api/artifacts/*.joblib.
-# Jangan diturunkan sembarangan: model.joblib dan cluster.joblib dipickle oleh numpy 2.x
+# Jangan diturunkan sembarangan: model.joblib dan classifier.joblib dipickle oleh numpy 2.x
 # (mengacu modul `numpy._core`) sehingga numpy 1.x gagal memuatnya, dan classifier.joblib
 # butuh xgboost meski app.py tidak meng-import-nya secara eksplisit.
 flask==3.1.3

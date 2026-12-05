@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import math
 import os
 import threading
@@ -168,6 +169,18 @@ def verify_firebase_id_token(token: str) -> dict[str, str | None]:
         path = next((candidate for candidate in candidates if candidate.is_file()), candidates[0])
     if not path.is_file():
         raise RuntimeError("firebase_config_missing")
+
+    configured_project_id = os.getenv("FIREBASE_PROJECT_ID")
+    try:
+        service_account_project_id = json.loads(path.read_text(encoding="utf-8")).get("project_id")
+    except (OSError, json.JSONDecodeError, AttributeError) as exc:
+        raise RuntimeError("firebase_config_invalid") from exc
+    if (
+        configured_project_id
+        and service_account_project_id
+        and configured_project_id != service_account_project_id
+    ):
+        raise RuntimeError("firebase_project_mismatch")
 
     try:
         import firebase_admin
@@ -390,7 +403,6 @@ def register_backend_routes(app: Flask, infer_features: Callable[[dict[str, floa
         return jsonify({"status": "ok", "backend": "flask", "models_loaded": {
             "regression": app.config.get("REGRESSION_MODEL_LOADED", False),
             "classification": app.config.get("CLASSIFICATION_MODEL_LOADED", False),
-            "clustering": app.config.get("CLUSTER_MODEL_LOADED", False),
         }, "database": "ok"})
 
     @app.post("/api/predict")

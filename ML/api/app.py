@@ -14,21 +14,12 @@ from flask import Flask, jsonify
 from flask_cors import CORS
 from dotenv import load_dotenv
 
-try:
-    from .cosine_kmeans import SphericalKMeans  # noqa: F401 - register artifact class for package imports
-except ImportError:
-    try:
-        from .cosine_kmeans import SphericalKMeans  # noqa: F401 - package import fallback
-    except ImportError:
-        from cosine_kmeans import SphericalKMeans  # noqa: F401 - script execution from ML/api
-
 BASE_DIR = Path(__file__).resolve().parent
 # Backend configuration is kept local to this Flask service.
 load_dotenv(BASE_DIR / ".env")
 ARTIFACTS = BASE_DIR / "artifacts"
 REG_MODEL_PATH = ARTIFACTS / "model.joblib"
 CLS_MODEL_PATH = ARTIFACTS / "classifier.joblib"
-CLUSTER_MODEL_PATH = ARTIFACTS / "cluster.joblib"
 META_PATH = ARTIFACTS / "features.json"
 
 DEFAULT_RANGES = {
@@ -63,14 +54,10 @@ if _cors_origins:
 
 reg_model = joblib.load(REG_MODEL_PATH) if REG_MODEL_PATH.exists() else None
 cls_model = joblib.load(CLS_MODEL_PATH) if CLS_MODEL_PATH.exists() else None
-cluster_model = joblib.load(CLUSTER_MODEL_PATH) if CLUSTER_MODEL_PATH.exists() else None
-
 meta = json.loads(META_PATH.read_text(encoding="utf-8")) if META_PATH.exists() else {}
 FEATURES = meta.get("features", list(DEFAULT_RANGES))
-ENV_FEATURES = meta.get("env_features", ["suhu", "kelembapan", "tds", "ph"])
 RANGES = meta.get("ranges", DEFAULT_RANGES)
 STAGE_LABELS = meta.get("stage_labels", DEFAULT_STAGE_LABELS)
-CLUSTER_PROFILES = meta.get("clustering", {}).get("profiles", {})
 
 
 def validate(payload) -> tuple[dict | None, list[str]]:
@@ -109,14 +96,12 @@ def health():
             "models_loaded": {
                 "regression": reg_model is not None,
                 "classification": cls_model is not None,
-                "clustering": cluster_model is not None,
             },
             "dataset_source": meta.get("dataset_source"),
             "n_rows": meta.get("n_rows"),
             "features": FEATURES,
             "regression_meta": meta.get("regression"),
             "classification_meta": meta.get("classification"),
-            "clustering_meta": meta.get("clustering"),
         }
     )
 
@@ -142,16 +127,6 @@ def infer_features(clean: dict) -> dict:
         stage_id = 0 if clean["umur_hst"] <= 14 else (1 if clean["umur_hst"] <= 35 else 2)
     stage_label = STAGE_LABELS.get(str(stage_id), STAGE_LABELS.get(stage_id, "Tidak Diketahui"))
 
-    # 3. Klusterisasi: profil lingkungan & mikroklimat
-    cluster_id = None
-    cluster_info = None
-    if cluster_model is not None:
-        env_df = pd.DataFrame([[clean[f] for f in ENV_FEATURES]], columns=ENV_FEATURES)
-        cluster_id = int(cluster_model.predict(env_df)[0])
-        cluster_info = CLUSTER_PROFILES.get(str(cluster_id), {
-            "description": f"Cluster {cluster_id}"
-        })
-
     is_ready = days_left <= 0 or stage_id == 2
 
     return {
@@ -164,10 +139,6 @@ def infer_features(clean: dict) -> dict:
             "stage_id": stage_id,
             "growth_stage": stage_label,
         },
-        "clustering": {
-            "cluster_id": cluster_id,
-            "profile": cluster_info,
-        },
         "features_used": {f: clean[f] for f in FEATURES},
     }
 
@@ -175,7 +146,6 @@ def infer_features(clean: dict) -> dict:
 app.config.update(
     REGRESSION_MODEL_LOADED=reg_model is not None,
     CLASSIFICATION_MODEL_LOADED=cls_model is not None,
-    CLUSTER_MODEL_LOADED=cluster_model is not None,
 )
 
 try:

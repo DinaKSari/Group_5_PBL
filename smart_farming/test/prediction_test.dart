@@ -93,17 +93,13 @@ void main() {
   });
 
   group('PredictionResultModel', () {
-    test('fromJson berhasil mem-parsing response multi-task (Regresi, Klasifikasi, Klusterisasi)', () {
+    test('fromJson berhasil mem-parsing hasil regresi dan klasifikasi', () {
       final jsonResponse = {
         'days_left': 14,
         'estimated_total_hst': 45,
         'classification': {
           'stage_id': 1,
           'growth_stage': 'Vegetatif (Pembesaran)',
-        },
-        'clustering': {
-          'cluster_id': 0,
-          'profile': {'description': 'Kondisi Pertumbuhan Normal'},
         },
       };
 
@@ -114,7 +110,6 @@ void main() {
       expect(result.estimatedTotalHst, 45);
       expect(result.growthStage, 'Vegetatif (Pembesaran)');
       expect(result.stageId, 1);
-      expect(result.clusterDesc, 'Kondisi Pertumbuhan Normal');
       expect(result.isReady, isFalse);
     });
 

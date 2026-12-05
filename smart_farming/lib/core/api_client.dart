@@ -5,17 +5,16 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import '../config/api_config.dart';
-import 'session.dart';
 
 typedef IdTokenSupplier = Future<String?> Function();
 
 /// Naik setiap kali backend membalas 401; didengarkan guard GoRouter.
 final sessionExpiredNotifier = ValueNotifier<int>(0);
 
-/// Backend membalas 401 → sesi lokal tidak berlaku lagi: bersihkan state dan
-/// beri tahu UI (guard GoRouter mendengarkan ini untuk mengeluarkan ke login).
-void _notifySessionExpired() {
-  Session.clear();
+/// Beri tahu guard bahwa autentikasi API ditolak. Jangan menghapus sesi Firebase
+/// hanya berdasarkan satu respons backend; konfigurasi server yang keliru juga
+/// dapat menghasilkan 401 dan tidak seharusnya mengeluarkan pengguna dari app.
+void _notifyUnauthorized() {
   sessionExpiredNotifier.value = sessionExpiredNotifier.value + 1;
 }
 
@@ -29,13 +28,17 @@ class ApiClient {
   ApiClient({
     this.client,
     IdTokenSupplier? idToken,
+    IdTokenSupplier? forceRefreshIdToken,
     void Function()? onUnauthorized,
   }) : _idToken = idToken ?? _firebaseIdToken,
-       _onUnauthorized = onUnauthorized ?? _notifySessionExpired;
+       _forceRefreshIdToken =
+           forceRefreshIdToken ?? _firebaseForceRefreshIdToken,
+       _onUnauthorized = onUnauthorized ?? _notifyUnauthorized;
 
   /// null = setiap panggilan memakai `http.Client()` baru lalu ditutup.
   final http.Client? client;
   final IdTokenSupplier _idToken;
+  final IdTokenSupplier _forceRefreshIdToken;
   final void Function() _onUnauthorized;
 
   static const Duration defaultTimeout = Duration(seconds: 10);
@@ -71,32 +74,36 @@ class ApiClient {
     Duration? timeout,
   }) async {
     final uri = Uri.parse('${ApiConfig.baseUrl}$path');
-    final headers = <String, String>{'Accept': 'application/json'};
     final token = await idToken();
-    if (token != null && token.isNotEmpty) {
-      headers['Authorization'] = 'Bearer $token';
-    }
-    if (body != null) {
-      headers['Content-Type'] = 'application/json';
-    }
-    // ngrok menampilkan interstitial untuk browser; header ini menandai kita
-    // sebagai client programatik sehingga JSON murni yang diterima.
-    headers['ngrok-skip-browser-warning'] = 'smart-farming';
-
     final activeClient = client ?? http.Client();
-    final request = http.Request(method, uri.replace(queryParameters: query))
-      ..headers.addAll(headers);
-    if (body != null) request.body = jsonEncode(body);
-
     try {
-      final streamed = await activeClient
-          .send(request)
-          .timeout(timeout ?? defaultTimeout);
-      final response = await http.Response.fromStream(streamed);
+      var response = await _sendOnce(
+        activeClient,
+        method,
+        uri,
+        query,
+        body,
+        token,
+        timeout,
+      );
 
-      if (kDebugMode) {
-        debugPrint('[ApiClient] $method ${uri.path} -> ${response.statusCode}');
+      // Firebase may have a cached token that became invalid/revoked after the
+      // last request. Force-refresh once before surfacing an auth failure.
+      if (response.statusCode == 401) {
+        final refreshedToken = await _forceRefreshToken();
+        if (refreshedToken != null && refreshedToken.isNotEmpty) {
+          response = await _sendOnce(
+            activeClient,
+            method,
+            uri,
+            query,
+            body,
+            refreshedToken,
+            timeout,
+          );
+        }
       }
+
       if (response.statusCode == 401) {
         if (kDebugMode) {
           final message = jsonBody(response)?['message'];
@@ -119,6 +126,47 @@ class ApiClient {
     }
   }
 
+  Future<String?> _forceRefreshToken() async {
+    try {
+      return await _forceRefreshIdToken();
+    } catch (e) {
+      debugPrint('[ApiClient] Gagal memperbarui ID token: $e');
+      return null;
+    }
+  }
+
+  Future<http.Response> _sendOnce(
+    http.Client activeClient,
+    String method,
+    Uri uri,
+    Map<String, String>? query,
+    Map<String, dynamic>? body,
+    String? token,
+    Duration? timeout,
+  ) async {
+    final headers = <String, String>{'Accept': 'application/json'};
+    if (token != null && token.isNotEmpty) {
+      headers['Authorization'] = 'Bearer $token';
+    }
+    if (body != null) headers['Content-Type'] = 'application/json';
+    // ngrok menampilkan interstitial untuk browser; header ini menandai kita
+    // sebagai client programatik sehingga JSON murni yang diterima.
+    headers['ngrok-skip-browser-warning'] = 'smart-farming';
+
+    final request = http.Request(method, uri.replace(queryParameters: query))
+      ..headers.addAll(headers);
+    if (body != null) request.body = jsonEncode(body);
+    final streamed = await activeClient
+        .send(request)
+        .timeout(timeout ?? defaultTimeout);
+    final response = await http.Response.fromStream(streamed);
+
+    if (kDebugMode) {
+      debugPrint('[ApiClient] $method ${uri.path} -> ${response.statusCode}');
+    }
+    return response;
+  }
+
   /// Body JSON, atau `null` kalau server mengirim bukan JSON — misalnya halaman
   /// HTML dari tunnel/server lain saat Flask mati. Membedakan keduanya di sini
   /// mencegah `jsonDecode` melempar di perangkat user.
@@ -136,6 +184,9 @@ class ApiClient {
 
 Future<String?> _firebaseIdToken() async =>
     FirebaseAuth.instance.currentUser?.getIdToken();
+
+Future<String?> _firebaseForceRefreshIdToken() async =>
+    FirebaseAuth.instance.currentUser?.getIdToken(true);
 
 String? _jwtAudience(String? token) {
   final parts = token?.split('.');
