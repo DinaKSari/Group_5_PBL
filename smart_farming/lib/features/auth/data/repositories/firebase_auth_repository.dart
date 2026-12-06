@@ -115,21 +115,49 @@ class FirebaseAuthRepository implements AuthRepository {
   }
 
   @override
-  Future<({bool updated, Failure? failure})> updatePassword(
-    String newPassword,
-  ) async {
+  Future<({bool updated, Failure? failure})> updatePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
     try {
       final user = FirebaseAuth.instance.currentUser;
-      if (user != null) {
-        await user.updatePassword(newPassword);
-        return (updated: true, failure: null);
+      if (user == null) {
+        return (
+          updated: false,
+          failure: const AuthFailure('Pengguna tidak ditemukan.'),
+        );
       }
-      return (
-        updated: false,
-        failure: const AuthFailure('Pengguna tidak ditemukan.'),
+
+      final email = user.email;
+      final hasPasswordProvider = user.providerData.any(
+        (provider) => provider.providerId == EmailAuthProvider.PROVIDER_ID,
       );
+      if (email == null || !hasPasswordProvider) {
+        return (
+          updated: false,
+          failure: const AuthFailure(
+            'Akun ini tidak menggunakan kata sandi email. Gunakan metode pemulihan akun yang sesuai.',
+          ),
+        );
+      }
+
+      final credential = EmailAuthProvider.credential(
+        email: email,
+        password: currentPassword,
+      );
+      await user.reauthenticateWithCredential(credential);
+      await user.updatePassword(newPassword);
+      return (updated: true, failure: null);
     } on FirebaseAuthException catch (e) {
-      return (updated: false, failure: AuthFailure(_pesan(e)));
+      final message = switch (e.code) {
+        'wrong-password' ||
+        'invalid-credential' => 'Kata sandi saat ini tidak sesuai.',
+        'requires-recent-login' => 'Sesi login sudah kedaluwarsa. Keluar lalu masuk kembali, kemudian coba lagi.',
+        'weak-password' =>
+          'Kata sandi baru terlalu lemah (minimal 6 karakter).',
+        _ => _pesan(e),
+      };
+      return (updated: false, failure: AuthFailure(message));
     } catch (e) {
       return (
         updated: false,

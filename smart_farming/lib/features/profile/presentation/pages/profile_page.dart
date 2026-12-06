@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -27,6 +29,27 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
       'petani@smartfarming.com';
 
   String? get _photoUrl => ref.read(currentProfileProvider)?.photoUrl;
+
+  Future<void> _waitForDismissal(Animation<double>? animation) {
+    if (animation == null || animation.status == AnimationStatus.dismissed) {
+      return Future<void>.value();
+    }
+
+    final completer = Completer<void>();
+    late final AnimationStatusListener listener;
+    listener = (status) {
+      if (status == AnimationStatus.dismissed) {
+        animation.removeStatusListener(listener);
+        if (!completer.isCompleted) completer.complete();
+      }
+    };
+    animation.addStatusListener(listener);
+    if (animation.status == AnimationStatus.dismissed) {
+      animation.removeStatusListener(listener);
+      completer.complete();
+    }
+    return completer.future;
+  }
 
   Future<void> _deleteProfilePhoto() async {
     if (_isPhotoLoading) return;
@@ -66,314 +89,384 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
 
   void _showEditProfileSheet() {
     final controller = TextEditingController(text: _displayName);
+    final messenger = ScaffoldMessenger.of(context);
+    Animation<double>? sheetAnimation;
     bool isLoading = false;
 
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (ctx) => StatefulBuilder(
-        builder: (context, setSheetState) => Padding(
-          padding: EdgeInsets.only(
-            left: 24,
-            right: 24,
-            top: 24,
-            bottom: MediaQuery.of(context).viewInsets.bottom + 24,
+    showModalBottomSheet<({bool updated, String message})>(
+          context: context,
+          isScrollControlled: true,
+          shape: const RoundedRectangleBorder(
+            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
           ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text(
-                    'Ubah Profil',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.close_rounded),
-                    onPressed: () => Navigator.pop(ctx),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              TextField(
-                controller: controller,
-                decoration: InputDecoration(
-                  labelText: 'Nama Lengkap / Panggilan',
-                  prefixIcon: const Icon(Icons.person_outline_rounded),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
+          builder: (ctx) {
+            sheetAnimation = ModalRoute.of(ctx)?.animation;
+            return StatefulBuilder(
+              builder: (sheetContext, setSheetState) => Padding(
+                padding: EdgeInsets.only(
+                  left: 24,
+                  right: 24,
+                  top: 24,
+                  bottom: MediaQuery.of(sheetContext).viewInsets.bottom + 24,
                 ),
-              ),
-              const SizedBox(height: 12),
-              InputDecorator(
-                decoration: InputDecoration(
-                  labelText: 'Alamat Email',
-                  prefixIcon: const Icon(Icons.email_outlined),
-                  helperText: 'Email terhubung dengan akun Firebase',
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                ),
-                child: Text(_email),
-              ),
-              const SizedBox(height: 24),
-              SizedBox(
-                width: double.infinity,
-                height: 50,
-                child: FilledButton(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: AppColors.primary,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                  ),
-                  onPressed: isLoading
-                      ? null
-                      : () async {
-                          final newName = controller.text.trim();
-                          if (newName.isEmpty) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text('Nama tidak boleh kosong'),
-                              ),
-                            );
-                            return;
-                          }
-                          final messenger = ScaffoldMessenger.of(context);
-                          setSheetState(() => isLoading = true);
-                          final res = await ref
-                              .read(authRepositoryProvider)
-                              .updateDisplayName(newName);
-                          if (!context.mounted || !mounted) return;
-                          setSheetState(() => isLoading = false);
-                          Navigator.pop(context);
-                          if (!res.updated || res.failure != null) {
-                            messenger.showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  res.failure?.message ??
-                                      'Nama gagal diperbarui.',
-                                ),
-                              ),
-                            );
-                          } else {
-                            ref.invalidate(currentProfileProvider);
-                            setState(() {});
-                            messenger.showSnackBar(
-                              const SnackBar(
-                                content: Text(
-                                  'Nama profil berhasil diperbarui!',
-                                ),
-                                backgroundColor: AppColors.primary,
-                              ),
-                            );
-                          }
-                        },
-                  child: isLoading
-                      ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(
-                            color: Colors.white,
-                            strokeWidth: 2,
-                          ),
-                        )
-                      : const Text(
-                          'Simpan Perubahan',
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text(
+                          'Ubah Profil',
                           style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600,
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
                           ),
                         ),
+                        IconButton(
+                          icon: const Icon(Icons.close_rounded),
+                          onPressed: () => Navigator.pop(ctx),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    TextField(
+                      controller: controller,
+                      decoration: InputDecoration(
+                        labelText: 'Nama Lengkap / Panggilan',
+                        prefixIcon: const Icon(Icons.person_outline_rounded),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    InputDecorator(
+                      decoration: InputDecoration(
+                        labelText: 'Alamat Email',
+                        prefixIcon: const Icon(Icons.email_outlined),
+                        helperText: 'Email terhubung dengan akun Firebase',
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                      child: Text(_email),
+                    ),
+                    const SizedBox(height: 24),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 50,
+                      child: FilledButton(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: AppColors.primary,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                        onPressed: isLoading
+                            ? null
+                            : () async {
+                                final newName = controller.text.trim();
+                                if (newName.isEmpty) {
+                                  messenger.showSnackBar(
+                                    const SnackBar(
+                                      content: Text('Nama tidak boleh kosong'),
+                                    ),
+                                  );
+                                  return;
+                                }
+                                setSheetState(() => isLoading = true);
+                                final res = await ref
+                                    .read(authRepositoryProvider)
+                                    .updateDisplayName(newName);
+                                if (!sheetContext.mounted || !mounted) return;
+                                final updated =
+                                    res.updated && res.failure == null;
+                                Navigator.of(ctx).pop((
+                                  updated: updated,
+                                  message: updated
+                                      ? 'Nama profil berhasil diperbarui!'
+                                      : res.failure?.message ??
+                                            'Nama gagal diperbarui.',
+                                ));
+                              },
+                        child: isLoading
+                            ? const SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(
+                                  color: Colors.white,
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Text(
+                                'Simpan Perubahan',
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-            ],
-          ),
-        ),
-      ),
-    ).whenComplete(controller.dispose);
+            );
+          },
+        )
+        .then((result) async {
+          await _waitForDismissal(sheetAnimation);
+          if (!mounted || result == null) return;
+          if (result.updated) {
+            ref.invalidate(currentProfileProvider);
+          }
+          messenger.showSnackBar(
+            SnackBar(
+              content: Text(result.message),
+              backgroundColor: result.updated ? AppColors.primary : null,
+            ),
+          );
+        })
+        .whenComplete(controller.dispose);
   }
 
   void _showChangePasswordSheet() {
+    final currentPasswordController = TextEditingController();
     final newPasswordController = TextEditingController();
     final confirmPasswordController = TextEditingController();
+    final messenger = ScaffoldMessenger.of(context);
+    Animation<double>? sheetAnimation;
+    String? errorMessage;
+    bool obscureCurrent = true;
     bool obscureNew = true;
     bool obscureConfirm = true;
     bool isLoading = false;
 
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (ctx) => StatefulBuilder(
-        builder: (context, setSheetState) => Padding(
-          padding: EdgeInsets.only(
-            left: 24,
-            right: 24,
-            top: 24,
-            bottom: MediaQuery.of(context).viewInsets.bottom + 24,
+    showModalBottomSheet<bool>(
+          context: context,
+          isScrollControlled: true,
+          shape: const RoundedRectangleBorder(
+            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
           ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text(
-                    'Ubah Kata Sandi',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.close_rounded),
-                    onPressed: () => Navigator.pop(ctx),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                'Masukkan kata sandi baru minimal 6 karakter untuk memperbarui akun Anda.',
-                style: TextStyle(fontSize: 13, color: AppColors.muted),
-              ),
-              const SizedBox(height: 16),
-              TextField(
-                controller: newPasswordController,
-                obscureText: obscureNew,
-                decoration: InputDecoration(
-                  labelText: 'Kata Sandi Baru',
-                  prefixIcon: const Icon(Icons.lock_outline_rounded),
-                  suffixIcon: IconButton(
-                    icon: Icon(
-                      obscureNew
-                          ? Icons.visibility_off_outlined
-                          : Icons.visibility_outlined,
-                    ),
-                    onPressed: () =>
-                        setSheetState(() => obscureNew = !obscureNew),
-                  ),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
+          builder: (routeContext) {
+            sheetAnimation = ModalRoute.of(routeContext)?.animation;
+            return StatefulBuilder(
+              builder: (sheetContext, setSheetState) => Padding(
+                padding: EdgeInsets.only(
+                  left: 24,
+                  right: 24,
+                  top: 24,
+                  bottom: MediaQuery.of(sheetContext).viewInsets.bottom + 24,
                 ),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: confirmPasswordController,
-                obscureText: obscureConfirm,
-                decoration: InputDecoration(
-                  labelText: 'Konfirmasi Kata Sandi Baru',
-                  prefixIcon: const Icon(Icons.lock_reset_rounded),
-                  suffixIcon: IconButton(
-                    icon: Icon(
-                      obscureConfirm
-                          ? Icons.visibility_off_outlined
-                          : Icons.visibility_outlined,
-                    ),
-                    onPressed: () =>
-                        setSheetState(() => obscureConfirm = !obscureConfirm),
-                  ),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 24),
-              SizedBox(
-                width: double.infinity,
-                height: 50,
-                child: FilledButton(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: AppColors.primary,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                  ),
-                  onPressed: isLoading
-                      ? null
-                      : () async {
-                          final pass = newPasswordController.text;
-                          final confirm = confirmPasswordController.text;
-                          if (pass.length < 6) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text('Kata sandi minimal 6 karakter'),
-                              ),
-                            );
-                            return;
-                          }
-                          if (pass != confirm) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text(
-                                  'Konfirmasi kata sandi tidak cocok',
-                                ),
-                              ),
-                            );
-                            return;
-                          }
-                          final messenger = ScaffoldMessenger.of(context);
-                          setSheetState(() => isLoading = true);
-                          final res = await ref
-                              .read(authRepositoryProvider)
-                              .updatePassword(pass);
-                          if (!context.mounted || !mounted) return;
-                          setSheetState(() => isLoading = false);
-                          Navigator.pop(context);
-                          if (!res.updated || res.failure != null) {
-                            messenger.showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  res.failure?.message ??
-                                      'Kata sandi gagal diperbarui.',
-                                ),
-                              ),
-                            );
-                          } else {
-                            messenger.showSnackBar(
-                              const SnackBar(
-                                content: Text(
-                                  'Kata sandi berhasil diperbarui!',
-                                ),
-                                backgroundColor: AppColors.primary,
-                              ),
-                            );
-                          }
-                        },
-                  child: isLoading
-                      ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(
-                            color: Colors.white,
-                            strokeWidth: 2,
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          const Text(
+                            'Ubah Kata Sandi',
+                            style: TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.bold,
+                            ),
                           ),
-                        )
-                      : const Text(
-                          'Perbarui Kata Sandi',
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600,
+                          IconButton(
+                            icon: const Icon(Icons.close_rounded),
+                            onPressed: () => Navigator.of(routeContext).pop(),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      const Text(
+                        'Verifikasi kata sandi saat ini, lalu masukkan kata sandi baru minimal 6 karakter.',
+                        style: TextStyle(fontSize: 13, color: AppColors.muted),
+                      ),
+                      const SizedBox(height: 16),
+                      TextField(
+                        controller: currentPasswordController,
+                        obscureText: obscureCurrent,
+                        decoration: InputDecoration(
+                          labelText: 'Kata Sandi Saat Ini',
+                          prefixIcon: const Icon(Icons.lock_outline_rounded),
+                          suffixIcon: IconButton(
+                            icon: Icon(
+                              obscureCurrent
+                                  ? Icons.visibility_off_outlined
+                                  : Icons.visibility_outlined,
+                            ),
+                            onPressed: () => setSheetState(
+                              () => obscureCurrent = !obscureCurrent,
+                            ),
+                          ),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(14),
                           ),
                         ),
+                      ),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: newPasswordController,
+                        obscureText: obscureNew,
+                        decoration: InputDecoration(
+                          labelText: 'Kata Sandi Baru',
+                          prefixIcon: const Icon(Icons.lock_reset_rounded),
+                          suffixIcon: IconButton(
+                            icon: Icon(
+                              obscureNew
+                                  ? Icons.visibility_off_outlined
+                                  : Icons.visibility_outlined,
+                            ),
+                            onPressed: () =>
+                                setSheetState(() => obscureNew = !obscureNew),
+                          ),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: confirmPasswordController,
+                        obscureText: obscureConfirm,
+                        decoration: InputDecoration(
+                          labelText: 'Konfirmasi Kata Sandi Baru',
+                          prefixIcon: const Icon(Icons.lock_reset_rounded),
+                          suffixIcon: IconButton(
+                            icon: Icon(
+                              obscureConfirm
+                                  ? Icons.visibility_off_outlined
+                                  : Icons.visibility_outlined,
+                            ),
+                            onPressed: () => setSheetState(
+                              () => obscureConfirm = !obscureConfirm,
+                            ),
+                          ),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                      ),
+                      if (errorMessage != null) ...[
+                        const SizedBox(height: 12),
+                        Text(
+                          errorMessage!,
+                          style: TextStyle(
+                            color: Theme.of(sheetContext).colorScheme.error,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 24),
+                      SizedBox(
+                        width: double.infinity,
+                        height: 50,
+                        child: FilledButton(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: AppColors.primary,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                          ),
+                          onPressed: isLoading
+                              ? null
+                              : () async {
+                                  final currentPassword =
+                                      currentPasswordController.text;
+                                  final newPassword =
+                                      newPasswordController.text;
+                                  final confirmation =
+                                      confirmPasswordController.text;
+
+                                  String? validationMessage;
+                                  if (currentPassword.isEmpty) {
+                                    validationMessage =
+                                        'Masukkan kata sandi saat ini.';
+                                  } else if (newPassword.length < 6) {
+                                    validationMessage =
+                                        'Kata sandi baru minimal 6 karakter.';
+                                  } else if (newPassword == currentPassword) {
+                                    validationMessage = 'Kata sandi baru harus berbeda dari yang lama.';
+                                  } else if (newPassword != confirmation) {
+                                    validationMessage =
+                                        'Konfirmasi kata sandi tidak cocok.';
+                                  }
+
+                                  if (validationMessage != null) {
+                                    setSheetState(
+                                      () => errorMessage = validationMessage,
+                                    );
+                                    return;
+                                  }
+
+                                  setSheetState(() {
+                                    isLoading = true;
+                                    errorMessage = null;
+                                  });
+                                  final result = await ref
+                                      .read(authRepositoryProvider)
+                                      .updatePassword(
+                                        currentPassword: currentPassword,
+                                        newPassword: newPassword,
+                                      );
+                                  if (!sheetContext.mounted || !mounted) return;
+
+                                  if (!result.updated ||
+                                      result.failure != null) {
+                                    setSheetState(() {
+                                      isLoading = false;
+                                      errorMessage =
+                                          result.failure?.message ??
+                                          'Kata sandi gagal diperbarui.';
+                                    });
+                                    return;
+                                  }
+
+                                  Navigator.of(routeContext).pop(true);
+                                },
+                          child: isLoading
+                              ? const SizedBox(
+                                  width: 20,
+                                  height: 20,
+                                  child: CircularProgressIndicator(
+                                    color: Colors.white,
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Text(
+                                  'Perbarui Kata Sandi',
+                                  style: TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                    ],
+                  ),
                 ),
               ),
-              const SizedBox(height: 8),
-            ],
-          ),
-        ),
-      ),
-    ).whenComplete(() {
-      newPasswordController.dispose();
-      confirmPasswordController.dispose();
-    });
+            );
+          },
+        )
+        .then((updated) async {
+          await _waitForDismissal(sheetAnimation);
+          if (!mounted || updated != true) return;
+          messenger.showSnackBar(
+            const SnackBar(
+              content: Text('Kata sandi berhasil diperbarui!'),
+              backgroundColor: AppColors.primary,
+            ),
+          );
+        })
+        .whenComplete(() {
+          currentPasswordController.dispose();
+          newPasswordController.dispose();
+          confirmPasswordController.dispose();
+        });
   }
 
   void _showTermsSheet() {
@@ -468,53 +561,6 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
             ],
           ),
         ),
-      ),
-    );
-  }
-
-  void _showGuidanceDialog() {
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Row(
-          children: [
-            Icon(Icons.eco_rounded, color: AppColors.primary),
-            SizedBox(width: 8),
-            Text('Standar Selada Hidroponik', style: TextStyle(fontSize: 16)),
-          ],
-        ),
-        content: const Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              '• Nutrisi PPM: 560 – 840 ppm (Fase Vegetatif & Pembesaran)',
-              style: TextStyle(fontSize: 13),
-            ),
-            SizedBox(height: 6),
-            Text(
-              '• Derajat Keasaman (pH): 5.5 – 6.5 (Optimal: 6.0)',
-              style: TextStyle(fontSize: 13),
-            ),
-            SizedBox(height: 6),
-            Text(
-              '• Suhu Air/Lingkungan: 22°C – 28°C',
-              style: TextStyle(fontSize: 13),
-            ),
-            SizedBox(height: 6),
-            Text(
-              '• Masa Panen Optimal: 30 – 40 Hari Setelah Tanam (HST)',
-              style: TextStyle(fontSize: 13),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Tutup'),
-          ),
-        ],
       ),
     );
   }
@@ -849,55 +895,6 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                       ),
                     );
                   },
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 20),
-
-          // 4. Informasi Kebun & Sensor (Saran Fitur Tambahan)
-          const _SectionHeader(title: 'SISTEM KEBUN & IOT'),
-          Card(
-            elevation: 1,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: Column(
-              children: [
-                ListTile(
-                  leading: const _IconBadge(icon: Icons.sensors_rounded),
-                  title: const Text('Perangkat Sensor'),
-                  subtitle: const Text(
-                    'ESP32-SmartLettuce-01 • Greenhouse Batam',
-                  ),
-                  trailing: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.green.withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: const Text(
-                      'ONLINE',
-                      style: TextStyle(
-                        color: Colors.green,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 11,
-                      ),
-                    ),
-                  ),
-                ),
-                const Divider(height: 1, indent: 64),
-                ListTile(
-                  leading: const _IconBadge(icon: Icons.eco_outlined),
-                  title: const Text('Panduan Parameter Selada'),
-                  subtitle: const Text(
-                    'Standar pH, PPM nutrisi AB Mix, dan suhu ideal',
-                  ),
-                  trailing: const Icon(Icons.chevron_right_rounded),
-                  onTap: _showGuidanceDialog,
                 ),
               ],
             ),

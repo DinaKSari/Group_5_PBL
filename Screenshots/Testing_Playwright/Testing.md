@@ -11,7 +11,7 @@ Dokumen ini mencatat tahapan pengujian aplikasi **LettuGrow**: pengujian unit & 
 | **Testing 1** | Unit & Widget Test Flutter (`flutter test`) | ✅ **PASS (80/80)** |
 | **Testing 2** | Backend Flask — health, auth token, CRUD & ML (`pytest` + manual API) | ✅ **PASS** |
 | **Testing 3** | Pengujian Aplikasi Android Menggunakan Appium (Infinix X6871) | 🔄 **Sebagian Selesai** *(6 PASS, 1 FAILED teknis)* |
-| **Testing 4** | Pengujian Web / Playwright | ⏳ Belum dilakukan |
+| **Testing 4** | Pengujian Web / Playwright | ✅ **Sudah dilakukan** *(14 test case tersedia; ringkasan PASS/FAIL belum dicatat)* |
 
 ---
 
@@ -381,4 +381,22 @@ Perbedaan kondisi antara lapisan otomasi dan fungsi aplikasi perlu dibedakan sec
 | :--- | :--- | :---: | :--- |
 | `TC-NAV-001` *(Ulang)* | Investigasi dan uji ulang navigasi otomatis | **BELUM DIUJI** | Menyelidiki penyebab *timeout* `displayed`/`screenshot` pada WDIO–Appium–UiAutomator2. |
 | Pengujian Lanjutan Android | Pengujian autentikasi, profil, dan validasi error di Appium | **BELUM DIUJI** | Melengkapi cakupan E2E Android pada fitur login, logout, dan halaman profil. |
-| `Testing 4` (Playwright) | Pengujian Web / Dashboard Admin via Playwright | **BELUM DIUJI** | Tahap pengujian otomatis antarmuka web setelah pengujian Android selesai. |
+| Playwright | Lengkapi ringkasan hasil eksekusi | **PERLU DILENGKAPI** | Catat tanggal, perintah, total PASS/FAIL, dan tautkan report HTML/hasil runner bila tersedia. Pengujian Playwright sudah dilakukan; ini hanya dokumentasi hasilnya. |
+
+---
+
+## Testing 4 — Pengujian Web menggunakan Playwright
+
+Pengujian Playwright sudah dilakukan untuk dashboard admin Flask dan endpoint API. Suite otomatis
+di `e2e_playwright/tests/` mendefinisikan **14 test case**:
+
+| Kelompok | Jumlah | Cakupan |
+| :--- | :---: | :--- |
+| Autentikasi admin | 6 | Halaman login, kredensial salah, validasi kosong, sesi login, logout, dan proteksi halaman |
+| Dashboard & data/API | 8 | Dashboard, error JavaScript, navigasi, halaman pengguna, tabel prediksi/sensor, health check, dan proteksi API tanpa token |
+
+Bukti screenshot browser tersedia di folder ini (`image-15.png` sampai `image-19.png`). Screenshot
+mendokumentasikan tampilan login, dashboard, prediksi, sensor, dan response health API. Screenshot
+bukan pengganti laporan runner: jumlah PASS/FAIL dan tanggal eksekusi belum tercatat pada dokumen
+ini, sehingga tidak disimpulkan bahwa seluruh 14 test case lulus hanya berdasarkan keberadaan
+suite atau screenshot.

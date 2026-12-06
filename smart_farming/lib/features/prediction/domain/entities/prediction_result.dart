@@ -7,12 +7,11 @@ class PredictionResult {
   const PredictionResult({
     required int daysLeft,
     required this.inputDate,
-    DateTime? harvestDate,
+    this._harvestDate,
     this.growthStage = 'Vegetatif (Pembesaran)',
     this.stageId = 1,
     this.estimatedTotalHst,
-  }) : _estimatedDaysLeft = daysLeft,
-       _harvestDate = harvestDate;
+  }) : _estimatedDaysLeft = daysLeft;
 
   final int _estimatedDaysLeft;
   final DateTime? _harvestDate;
