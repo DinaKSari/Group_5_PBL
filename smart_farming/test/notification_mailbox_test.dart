@@ -9,12 +9,15 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late SharedPreferencesNotificationMailboxRepository repository;
+  late String currentUserId;
 
   setUp(() {
     SharedPreferencesAsyncPlatform.instance =
         InMemorySharedPreferencesAsync.empty();
+    currentUserId = 'user-a';
     repository = SharedPreferencesNotificationMailboxRepository(
       preferences: SharedPreferencesAsync(),
+      currentUserId: () => currentUserId,
     );
   });
 
@@ -33,6 +36,7 @@ void main() {
       final restartedRepository =
           SharedPreferencesNotificationMailboxRepository(
             preferences: SharedPreferencesAsync(),
+            currentUserId: () => currentUserId,
           );
 
       final entries = await restartedRepository.getNotifications();
@@ -62,4 +66,42 @@ void main() {
     expect(entries, hasLength(1));
     expect(entries.single.isRead, isTrue);
   });
+
+  test(
+    'mailbox data and read state are isolated by signed-in account',
+    () async {
+      final notification = NotificationEntry(
+        id: 'account-specific',
+        title: 'Pengingat akun A',
+        body: 'Hanya untuk akun A.',
+        createdAt: DateTime.utc(2026, 12, 4),
+        route: '/riwayat',
+      );
+
+      await repository.addNotification(notification);
+      currentUserId = 'user-b';
+      expect(await repository.getNotifications(), isEmpty);
+
+      await repository.addNotification(
+        NotificationEntry(
+          id: 'account-specific',
+          title: 'Pengingat akun B',
+          body: 'Hanya untuk akun B.',
+          createdAt: DateTime.utc(2026, 12, 5),
+          route: '/home',
+        ),
+      );
+      await repository.markAsRead('account-specific');
+
+      currentUserId = 'user-a';
+      final accountAEntries = await repository.getNotifications();
+      expect(accountAEntries.single.title, 'Pengingat akun A');
+      expect(accountAEntries.single.isRead, isFalse);
+
+      currentUserId = 'user-b';
+      final accountBEntries = await repository.getNotifications();
+      expect(accountBEntries.single.title, 'Pengingat akun B');
+      expect(accountBEntries.single.isRead, isTrue);
+    },
+  );
 }

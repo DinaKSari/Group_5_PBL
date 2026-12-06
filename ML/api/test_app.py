@@ -185,6 +185,68 @@ class FlaskBackendTestCase(unittest.TestCase):
         self.assertEqual(response.status_code, 201)
         self.assertEqual(response.get_json()["message"], "Device terdaftar.")
 
+    def test_notification_mailbox_is_scoped_to_verified_firebase_uid(self):
+        notification = {
+            "id": "fcm-shared-id",
+            "title": "Pengingat panen",
+            "body": "Periksa kebun.",
+            "createdAt": "2026-12-07T10:00:00Z",
+            "route": "/riwayat",
+            # Client-supplied identity must never choose the owner.
+            "user_uid": "farmer-b",
+        }
+        created_a = self.client.post(
+            "/api/notifications", headers=self.auth("farmer-a"), json=notification
+        )
+        self.assertEqual(created_a.status_code, 201)
+        self.assertEqual(created_a.get_json()["data"]["isRead"], False)
+
+        created_b = self.client.post(
+            "/api/notifications", headers=self.auth("farmer-b"), json=notification
+        )
+        self.assertEqual(created_b.status_code, 201)
+
+        # Duplicate delivery for one account is idempotent.
+        self.client.post(
+            "/api/notifications", headers=self.auth("farmer-a"), json=notification
+        )
+        mailbox_a = self.client.get(
+            "/api/notifications", headers=self.auth("farmer-a")
+        ).get_json()["data"]
+        mailbox_b = self.client.get(
+            "/api/notifications", headers=self.auth("farmer-b")
+        ).get_json()["data"]
+        self.assertEqual(len(mailbox_a), 1)
+        self.assertEqual(len(mailbox_b), 1)
+        self.assertEqual(mailbox_a[0]["title"], "Pengingat panen")
+
+        self.assertEqual(
+            self.client.patch(
+                "/api/notifications/fcm-shared-id/read",
+                headers=self.auth("farmer-b"),
+                json={},
+            ).status_code,
+            200,
+        )
+        mailbox_a = self.client.get(
+            "/api/notifications", headers=self.auth("farmer-a")
+        ).get_json()["data"]
+        mailbox_b = self.client.get(
+            "/api/notifications", headers=self.auth("farmer-b")
+        ).get_json()["data"]
+        self.assertFalse(mailbox_a[0]["isRead"])
+        self.assertTrue(mailbox_b[0]["isRead"])
+
+    def test_notification_mailbox_requires_firebase_authentication(self):
+        self.assertEqual(self.client.get("/api/notifications").status_code, 401)
+        self.assertEqual(
+            self.client.post(
+                "/api/notifications",
+                json={"id": "x", "title": "x", "body": "x"},
+            ).status_code,
+            401,
+        )
+
     def test_unconfigured_auth_verifier_returns_service_unavailable(self):
         self.app.config["FIREBASE_TOKEN_VERIFIER"] = lambda _token: (_ for _ in ()).throw(
             RuntimeError("firebase config missing")

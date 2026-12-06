@@ -109,6 +109,7 @@ class _AppState extends ConsumerState<App> with WidgetsBindingObserver {
           ref.invalidate(historyProvider);
           ref.invalidate(monitoringProvider);
           ref.invalidate(currentProfileProvider);
+          ref.invalidate(notificationMailboxProvider);
         });
       },
       onError: (Object error, StackTrace stackTrace) {

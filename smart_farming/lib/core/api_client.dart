@@ -66,6 +66,12 @@ class ApiClient {
     Duration? timeout,
   }) => _send('POST', path, body: json, timeout: timeout);
 
+  Future<http.Response> patchJson(
+    String path,
+    Map<String, dynamic> json, {
+    Duration? timeout,
+  }) => _send('PATCH', path, body: json, timeout: timeout);
+
   Future<http.Response> _send(
     String method,
     String path, {
