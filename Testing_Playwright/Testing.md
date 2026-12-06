@@ -8,10 +8,15 @@ Dokumen ini mencatat tahapan pengujian aplikasi **LettuGrow**: pengujian unit & 
 
 | Tahap | Jenis Pengujian | Status |
 | :--- | :--- | :--- |
-| **Testing 1** | Unit & Widget Test Flutter (`flutter test`) | ✅ **PASS (80/80)** |
-| **Testing 2** | Backend Flask — health, auth token, CRUD & ML (`pytest` + manual API) | ✅ **PASS** |
-| **Testing 3** | Pengujian Aplikasi Android Menggunakan Appium (Infinix X6871) | 🔄 **Sebagian Selesai** *(6 PASS, 1 FAILED teknis)* |
-| **Testing 4** | Pengujian Web / Playwright | ⏳ Belum dilakukan |
+| **Testing 1** | Unit & Widget Test Flutter (`flutter test`) | **PASS (80/80)** |
+| **Testing 2** | Backend Flask — Health, Autentikasi, CRUD & ML (`pytest` + Manual API) | **PASS** |
+| **Testing 3** | Pengujian Aplikasi Android Menggunakan Appium dan ADB (Infinix X6871) | **9 PASS, 1 FAILED teknis** |
+| **Testing 4** | Pengujian Web / Dashboard Admin Menggunakan Playwright | **Belum Dilakukan** |
+
+**Keterangan Status Pengujian:**
+- **Testing 1** dan **Testing 2** telah selesai berdasarkan hasil yang tercatat dalam dokumentasi.
+- **Testing 3** telah menyelesaikan pengujian utama Android, tetapi masih memiliki satu kegagalan teknis pada `TC-NAV-001` yang perlu dievaluasi.
+- **Testing 4** belum dilaksanakan.
 
 ---
 
@@ -203,6 +208,9 @@ Buka browser: `http://127.0.0.1:8000/admin/`
 | `TC-PRED-002` | Pengujian Input Form Prediksi | Otomatis (`prediction-input.spec.js`) | **PASS** | Lokasi `Kebun Percobaan 1` terisi dan 2 slider parameter terdeteksi (4,2 detik). |
 | `TC-PRED-003` | Pengujian Proses Prediksi Panen | E2E Aplikasi & Dashboard Admin | **PASS** | Estimasi panen 25 hari lagi dan aktivitas `prediction.created` tercatat di dashboard admin. |
 | `TC-HIST-001` | Pengujian Riwayat Prediksi | Verifikasi UI Android (Infinix X6871) | **PASS** | Data `Kebun Percobaan 1` tampil di Riwayat (Input: 6 Des 2026, Panen: Kamis, 31 Des 2026, 25 hari lagi). |
+| `TC-PROF-001` | Pengujian Halaman Profil | Perintah ADB & Verifikasi HP | **PASS** | Halaman Profil menampilkan nama, email, informasi akun, dan pengaturan profil. |
+| `TC-PROF-002` | Pengujian Edit Profil | Perintah ADB & Verifikasi HP | **PASS** *(Catatan)* | Sempat ada kendala singkat saat menyimpan, namun nama `Demo User Testing` tampil setelah refresh. |
+| `TC-LOG-001` | Pengujian Logout | Perintah ADB & Verifikasi HP | **PASS** | Dialog konfirmasi `Keluar Akun?` tampil; memilih `Ya, Keluar` mengarahkan kembali ke login. |
 
 > **Catatan:** `inspect-ui.spec.js` merupakan pemeriksaan tambahan terhadap elemen navigasi bawah dan halaman Prediksi (inspeksi XML hierarchy), bukan test case fungsional tersendiri.
 
@@ -352,6 +360,84 @@ Buka browser: `http://127.0.0.1:8000/admin/`
 
 ---
 
+#### `TC-PROF-001` — Pengujian Halaman Profil
+
+1. **Judul dan ID Pengujian:** `TC-PROF-001` — Pengujian Halaman Profil
+2. **Tujuan Pengujian:** Memastikan halaman Profil dapat dibuka dan informasi pengguna ditampilkan dengan benar.
+3. **Skenario Pengujian:**
+   1. Membuka tab **Profil** pada aplikasi Android melalui perangkat Infinix X6871.
+   2. Memeriksa komponen informasi pengguna pada halaman Profil menggunakan dump UI (`uiautomator dump`) dan verifikasi visual di perangkat.
+4. **Kode Pengujian:**  
+   *Kode Pengujian merupakan contoh script atau perintah yang digunakan untuk menjalankan atau memeriksa kondisi pengujian. Kode ini membantu menunjukkan bagaimana pengujian dilakukan.*
+
+   ![TC-PROF-001 Contoh perintah ADB pemeriksaan halaman Profil](image-30.png)
+
+5. **Hasil Pengujian pada HP:**  
+   *Hasil Pengujian pada HP merupakan bukti visual aktual dari aplikasi yang dijalankan pada perangkat Android. Screenshot ini digunakan untuk menunjukkan kondisi aplikasi setelah skenario pengujian dilakukan.*
+
+   ![TC-PROF-001 Tampilan aktual halaman Profil pada perangkat Android](image-34.png)
+
+6. **Hasil Aktual dan Analisis Singkat:**  
+   Halaman **Profil Pengguna** berhasil dibuka dan ditampilkan pada perangkat, mencakup nama pengguna (`Demo User`), alamat email (`demo@lettgrow.com`), status akun (`Petani Hidroponik Aktif`), serta menu pengaturan dan ubah profil. Hasil ini menunjukkan bahwa tampilan dan data profil pengguna dapat diakses sesuai harapan.
+7. **Status Pengujian:** **PASS**
+
+---
+
+#### `TC-PROF-002` — Pengujian Edit Profil
+
+1. **Judul dan ID Pengujian:** `TC-PROF-002` — Pengujian Edit Profil
+2. **Tujuan Pengujian:** Memastikan pengguna dapat mengubah nama profil pada aplikasi.
+3. **Skenario Pengujian:**
+   1. Membuka menu **Edit Profil** / modal **Ubah Profil** pada halaman Profil.
+   2. Mengubah isi kolom nama pengguna menjadi `Demo User Testing`.
+   3. Menyimpan perubahan, kemudian memuat ulang (*refresh*) halaman Profil untuk memverifikasi apakah nama baru tersimpan dan tampil.
+4. **Kode Pengujian & Bukti Perintah Perubahan:**  
+   *Kode Pengujian merupakan contoh script atau perintah yang digunakan untuk menjalankan atau memeriksa kondisi pengujian. Kode ini membantu menunjukkan bagaimana pengujian dilakukan.*
+
+   ![TC-PROF-002 Contoh perintah membuka dan memeriksa form Edit Profil](image-31.png)
+
+   ![TC-PROF-002 Contoh perintah pengubahan nama menjadi Demo User Testing dan verifikasi input](image-32.png)
+
+5. **Hasil Pengujian pada HP:**  
+   *Hasil Pengujian pada HP merupakan bukti visual aktual dari aplikasi yang dijalankan pada perangkat Android. Screenshot ini digunakan untuk menunjukkan kondisi aplikasi setelah skenario pengujian dilakukan.*
+
+   ![TC-PROF-002 Tampilan form Ubah Profil dengan nama Demo User Testing di HP](image-35.png)
+
+   ![TC-PROF-002 Tampilan halaman Profil setelah refresh menunjukkan nama Demo User Testing](image-36.png)
+
+6. **Hasil Aktual dan Analisis Singkat:**  
+   Kolom nama pada form **Ubah Profil** berhasil diisi dengan `Demo User Testing`. Ketika menyimpan perubahan, **sempat terjadi kendala/error singkat** pada proses penyimpanan atau pembaruan tampilan langsung. Namun, setelah halaman Profil dimuat ulang (*refresh*), nama pengguna berhasil tersimpan dan ditampilkan sebagai `Demo User Testing` beserta menu **Akun & Keamanan** dan **Tampilan & Preferensi**. Perubahan nama akhirnya berhasil disimpan di sistem, meskipun mekanisme *refresh* UI setelah simpan masih perlu diperhatikan.
+7. **Status Pengujian:** **PASS** *(dengan catatan terdapat kendala sementara saat proses penyimpanan/tampilan yang berhasil teratasi setelah refresh)*
+
+---
+
+#### `TC-LOG-001` — Pengujian Logout
+
+1. **Judul dan ID Pengujian:** `TC-LOG-001` — Pengujian Logout
+2. **Tujuan Pengujian:** Memastikan pengguna dapat keluar dari akun (*logout*) dengan aman dan diarahkan kembali ke halaman login.
+3. **Skenario Pengujian:**
+   1. Membuka halaman **Profil** pada perangkat Android.
+   2. Memilih tombol **Keluar dari Akun (Sign Out)**.
+   3. Memeriksa tampilan dialog konfirmasi keluar akun.
+   4. Memilih tombol **Ya, Keluar** dan memverifikasi halaman tujuan setelah keluar.
+4. **Kode Pengujian:**  
+   *Kode Pengujian merupakan contoh script atau perintah yang digunakan untuk menjalankan atau memeriksa kondisi pengujian. Kode ini membantu menunjukkan bagaimana pengujian dilakukan.*
+
+   ![TC-LOG-001 Contoh perintah ADB pemeriksaan halaman Profil dan tombol logout](image-33.png)
+
+5. **Hasil Pengujian pada HP:**  
+   *Hasil Pengujian pada HP merupakan bukti visual aktual dari aplikasi yang dijalankan pada perangkat Android. Screenshot ini digunakan untuk menunjukkan kondisi aplikasi setelah skenario pengujian dilakukan.*
+
+   ![TC-LOG-001 Dialog konfirmasi Keluar Akun pada perangkat Android](image-37.png)
+
+   ![TC-LOG-001 Halaman Login tampil setelah memilih Ya, Keluar](image-38.png)
+
+6. **Hasil Aktual dan Analisis Singkat:**  
+   Dialog konfirmasi **Keluar Akun?** berhasil ditampilkan dengan pilihan **Batal** dan **Ya, Keluar**. Setelah pengguna memilih **Ya, Keluar**, sesi akun berakhir dan aplikasi berhasil kembali ke halaman login (`Selamat Datang, Petani!`) yang menampilkan form **Email Petani**, **Kata Sandi**, serta tombol **Masuk ke Kebun**.
+7. **Status Pengujian:** **PASS**
+
+---
+
 ### 4. Analisis Kendala Pengujian
 
 Pada `TC-NAV-001`, kegagalan terjadi saat skrip otomatis melakukan pemeriksaan visibilitas elemen (`displayed`) dan pengambilan tangkapan layar (`screenshot`). Terdapat indikasi gangguan komunikasi atau respons pada interaksi antara **WebdriverIO (WDIO)**, **Appium**, dan **UiAutomator2** ketika mengakses elemen interaktif di perangkat Android. Penyebab spesifik dari *timeout* tersebut belum teridentifikasi dari log yang tersedia.
@@ -364,21 +450,69 @@ Perbedaan kondisi antara lapisan otomasi dan fungsi aplikasi perlu dibedakan sec
 | **Pemeriksaan Manual via ADB** | Halaman Prediksi berhasil dibuka dan inspeksi UI menampilkan tab Prediksi dalam status `selected="true"`. | **Berhasil** diakses secara manual. |
 | **Fungsional Navigasi Aplikasi** | Tidak ditemukan error aplikasi saat halaman Prediksi dibuka maupun diperiksa lewat ADB/UI hierarchy. | **Belum terbukti rusak**; kegagalan Appium bukan bukti kerusakan fitur aplikasi. |
 
-### 6. Kesimpulan Sementara
+---
+
+### 5. Kesimpulan Sementara
 
 1. Pengujian koneksi Appium ke perangkat Android (`TC-CONN-001`) **berhasil** (`PASS`).
 2. Pengujian tampilan komponen utama Dashboard (`TC-DASH-001`) **berhasil** (`PASS`).
 3. Pengujian tampilan Form Prediksi (`TC-PRED-001`) dan pemeriksaan input Form Prediksi (`TC-PRED-002`) **berhasil** (`PASS`).
 4. Pengujian proses pengiriman prediksi panen (`TC-PRED-003`) **berhasil** (`PASS`), ditunjukkan oleh estimasi 25 hari lagi dan log `prediction.created` pada dashboard admin.
 5. Pengujian tampilan data pada halaman Riwayat Prediksi (`TC-HIST-001`) **berhasil** (`PASS`) dengan rincian lokasi `Kebun Percobaan 1`, input 6 Desember 2026, dan estimasi panen Kamis, 31 Desember 2026.
-6. Pengujian navigasi otomatis dari Dashboard ke halaman Prediksi (`TC-NAV-001`) **masih mengalami kendala teknis** *timeout* pada lapisan Appium/WDIO/UiAutomator2 (`FAILED`), namun fitur navigasi aplikasi belum terbukti bermasalah karena pemeriksaan manual tetap menunjukkan halaman dapat diakses.
+6. Pengujian halaman Profil (`TC-PROF-001`) **berhasil** (`PASS`), menampilkan nama pengguna, email, dan informasi akun.
+7. Pengujian Edit Profil (`TC-PROF-002`) **berhasil** (`PASS`) setelah refresh, dengan catatan sempat terjadi kendala sementara saat menyimpan perubahan sebelum nama `Demo User Testing` tampil.
+8. Pengujian Logout (`TC-LOG-001`) **berhasil** (`PASS`), menampilkan dialog konfirmasi dan mengembalikan aplikasi ke halaman login.
+9. Pengujian navigasi otomatis dari Dashboard ke halaman Prediksi (`TC-NAV-001`) **masih mengalami kendala teknis** *timeout* pada lapisan Appium/WDIO/UiAutomator2 (`FAILED`), namun fitur navigasi aplikasi belum terbukti bermasalah karena pemeriksaan manual tetap menunjukkan halaman dapat diakses.
 
 ---
 
-### 7. Rencana Pengujian Selanjutnya
+### 6. Rencana Pengujian Selanjutnya
 
 | ID Test Case | Nama Pengujian | Status | Keterangan |
 | :--- | :--- | :---: | :--- |
 | `TC-NAV-001` *(Ulang)* | Investigasi dan uji ulang navigasi otomatis | **BELUM DIUJI** | Menyelidiki penyebab *timeout* `displayed`/`screenshot` pada WDIO–Appium–UiAutomator2. |
-| Pengujian Lanjutan Android | Pengujian autentikasi, profil, dan validasi error di Appium | **BELUM DIUJI** | Melengkapi cakupan E2E Android pada fitur login, logout, dan halaman profil. |
+| Pengujian Lanjutan Android | Pengujian validasi error login, ubah sandi, dan skenario negatif | **BELUM DIUJI** | Melengkapi cakupan pengujian perangkat Android di luar alur utama. |
 | `Testing 4` (Playwright) | Pengujian Web / Dashboard Admin via Playwright | **BELUM DIUJI** | Tahap pengujian otomatis antarmuka web setelah pengujian Android selesai. |
+
+---
+
+## Kesimpulan Akhir Pengujian Aplikasi LettuGrow
+
+| No. | Tahap Pengujian | Cakupan | Hasil | Status |
+| :---: | :--- | :--- | :--- | :---: |
+| 1 | **Testing 1 — Flutter** | Unit Test dan Widget Test | 80 dari 80 pengujian berhasil | **PASS** |
+| 2 | **Testing 2 — Backend Flask** | Health API, autentikasi Firebase, pengambilan riwayat, prediksi ML, dan dashboard admin | Seluruh pengujian yang tercatat berhasil | **PASS** |
+| 3 | **Testing 3 — Android** | Koneksi Appium, Dashboard, navigasi, Form Prediksi, proses prediksi, riwayat, profil, edit profil, dan logout | 9 PASS, 1 FAILED teknis (`TC-NAV-001`) | **SEBAGIAN SELESAI** |
+| 4 | **Testing 4 — Playwright** | Pengujian antarmuka web/dashboard admin | Belum dilaksanakan | **BELUM DILAKUKAN** |
+
+### Rincian Hasil Pengujian Android
+
+| No. | Test Case | Pengujian | Hasil | Keterangan |
+| :---: | :--- | :--- | :---: | :--- |
+| 1 | `TC-CONN-001` | Koneksi Appium dan pembacaan Dashboard | **PASS** | Appium berhasil terhubung dengan perangkat Infinix X6871 dan halaman Dashboard dapat diperiksa. |
+| 2 | `TC-DASH-001` | Komponen utama Dashboard | **PASS** | Komponen utama Dashboard berhasil ditemukan dan diperiksa. |
+| 3 | `TC-NAV-001` | Navigasi Dashboard ke Prediksi | **FAILED teknis** | Otomatisasi mengalami *timeout* pada lapisan Appium/WDIO/UiAutomator2. Pemeriksaan navigasi secara manual menggunakan ADB berhasil, sehingga belum membuktikan fitur navigasi aplikasi rusak. |
+| 4 | `TC-PRED-001` | Tampilan Form Prediksi | **PASS** | Form Prediksi berhasil ditampilkan dan elemen utamanya ditemukan. |
+| 5 | `TC-PRED-002` | Input Form Prediksi | **PASS** | Pengisian lokasi berhasil dan elemen input serta SeekBar berhasil ditemukan. Catatan: pengujian ini belum mencakup manipulasi nilai slider dan batas nilainya. |
+| 6 | `TC-PRED-003` | Pengiriman Prediksi | **PASS** | Prediksi berhasil diproses dan hasilnya tercatat pada Dashboard Admin, termasuk data prediksi dan sensor. |
+| 7 | `TC-HIST-001` | Riwayat Prediksi | **PASS** | Riwayat prediksi berhasil diperiksa dan menampilkan data lokasi, tanggal input, estimasi panen, serta sisa hari panen. |
+| 8 | `TC-PROF-001` | Tampilan Profil | **PASS** | Informasi dan komponen utama halaman Profil berhasil ditemukan melalui pemeriksaan UI Android. |
+| 9 | `TC-PROF-002` | Edit Profil | **PASS dengan catatan** | Perubahan nama berhasil disimpan dan tampil setelah halaman Profil dibuka kembali atau di-*refresh*. Sempat terjadi kendala tampilan/error sesaat setelah penyimpanan. |
+| 10 | `TC-LOG-001` | Logout | **PASS** | Dialog konfirmasi logout berhasil ditampilkan. Setelah memilih `Ya, Keluar`, aplikasi kembali ke halaman Login. |
+
+### Ringkasan Angka Hasil Pengujian
+- **Flutter:** 80 PASS, 0 FAILED.
+- **Backend Flask:** seluruh skenario yang tercatat PASS.
+- **Android:** 9 PASS, 1 FAILED teknis.
+- **Playwright:** belum dilakukan.
+
+### Penjelasan Hasil Keseluruhan
+1. Pengujian Flutter menunjukkan unit dan widget yang diuji berjalan sesuai harapan.
+2. Pengujian Backend Flask menunjukkan endpoint, autentikasi, pemrosesan prediksi ML, dan dashboard admin berhasil berdasarkan skenario yang telah dilakukan.
+3. Pengujian Android menunjukkan fungsi utama aplikasi telah berhasil diperiksa pada perangkat Infinix X6871.
+4. `TC-NAV-001` masih mengalami *timeout* pada lapisan Appium/WDIO/UiAutomator2. Kegagalan ini belum membuktikan bahwa fitur navigasi aplikasi rusak karena pemeriksaan manual menggunakan ADB berhasil.
+5. `TC-PROF-002` berhasil dengan catatan perubahan nama baru tampil setelah halaman Profil di-*refresh*.
+6. Pengujian Playwright masih menjadi tahap lanjutan yang belum dilaksanakan.
+
+### Penutup
+Secara keseluruhan, proses pengujian aplikasi **LettuGrow (Smart Farming)** telah mencakup lapisan aplikasi mobile Flutter, layanan backend Flask beserta integrasi Machine Learning dan Firebase, serta verifikasi fungsionalitas utama langsung pada perangkat Android Infinix X6871. Namun demikian, keseluruhan rangkaian pengujian belum sepenuhnya selesai karena masih terdapat satu kendala teknis otomasi Appium pada `TC-NAV-001` yang memerlukan evaluasi lanjutan serta tahap pengujian web/dashboard admin menggunakan Playwright (`Testing 4`) yang belum dilaksanakan.
