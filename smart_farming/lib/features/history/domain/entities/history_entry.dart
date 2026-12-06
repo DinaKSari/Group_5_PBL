@@ -8,10 +8,9 @@ class HistoryEntry {
     required this.location,
     required this.inputDate,
     required int daysLeft,
-    DateTime? harvestDate,
+    this._harvestDate,
     required this.parameters,
-  }) : _estimatedDaysLeft = daysLeft,
-       _harvestDate = harvestDate;
+  }) : _estimatedDaysLeft = daysLeft;
 
   final int _estimatedDaysLeft;
   final DateTime? _harvestDate;

@@ -8,6 +8,12 @@ Dokumen ini mencatat tahapan pengujian aplikasi **LettuGrow**: pengujian unit & 
 
 | Tahap | Jenis Pengujian | Status |
 | :--- | :--- | :--- |
+<<<<<<< HEAD:Screenshots/Testing_Playwright/Testing.md
+| **Testing 1** | Unit & Widget Test Flutter (`flutter test`) | ✅ **PASS (80/80)** |
+| **Testing 2** | Backend Flask — health, auth token, CRUD & ML (`pytest` + manual API) | ✅ **PASS** |
+| **Testing 3** | Pengujian Aplikasi Android Menggunakan Appium (Infinix X6871) | 🔄 **Sebagian Selesai** *(6 PASS, 1 FAILED teknis)* |
+| **Testing 4** | Pengujian Web / Playwright | ✅ **Sudah dilakukan** *(14 test case tersedia; ringkasan PASS/FAIL belum dicatat)* |
+=======
 | **Testing 1** | Unit & Widget Test Flutter (`flutter test`) | **PASS (80/80)** |
 | **Testing 2** | Backend Flask — Health, Autentikasi, CRUD & ML (`pytest` + Manual API) | **PASS** |
 | **Testing 3** | Pengujian Aplikasi Android Menggunakan Appium dan ADB (Infinix X6871) | **9 PASS, 1 FAILED teknis** |
@@ -17,6 +23,7 @@ Dokumen ini mencatat tahapan pengujian aplikasi **LettuGrow**: pengujian unit & 
 - **Testing 1** dan **Testing 2** telah selesai berdasarkan hasil yang tercatat dalam dokumentasi.
 - **Testing 3** telah menyelesaikan pengujian utama Android, tetapi masih memiliki satu kegagalan teknis pada `TC-NAV-001` yang perlu dievaluasi.
 - **Testing 4** belum dilaksanakan.
+>>>>>>> d35ae087d66efd1d4e689741a0ffd39f1eb954ba:Testing_Playwright/Testing.md
 
 ---
 
@@ -471,6 +478,28 @@ Perbedaan kondisi antara lapisan otomasi dan fungsi aplikasi perlu dibedakan sec
 | ID Test Case | Nama Pengujian | Status | Keterangan |
 | :--- | :--- | :---: | :--- |
 | `TC-NAV-001` *(Ulang)* | Investigasi dan uji ulang navigasi otomatis | **BELUM DIUJI** | Menyelidiki penyebab *timeout* `displayed`/`screenshot` pada WDIO–Appium–UiAutomator2. |
+<<<<<<< HEAD:Screenshots/Testing_Playwright/Testing.md
+| Pengujian Lanjutan Android | Pengujian autentikasi, profil, dan validasi error di Appium | **BELUM DIUJI** | Melengkapi cakupan E2E Android pada fitur login, logout, dan halaman profil. |
+| Playwright | Lengkapi ringkasan hasil eksekusi | **PERLU DILENGKAPI** | Catat tanggal, perintah, total PASS/FAIL, dan tautkan report HTML/hasil runner bila tersedia. Pengujian Playwright sudah dilakukan; ini hanya dokumentasi hasilnya. |
+
+---
+
+## Testing 4 — Pengujian Web menggunakan Playwright
+
+Pengujian Playwright sudah dilakukan untuk dashboard admin Flask dan endpoint API. Suite otomatis
+di `e2e_playwright/tests/` mendefinisikan **14 test case**:
+
+| Kelompok | Jumlah | Cakupan |
+| :--- | :---: | :--- |
+| Autentikasi admin | 6 | Halaman login, kredensial salah, validasi kosong, sesi login, logout, dan proteksi halaman |
+| Dashboard & data/API | 8 | Dashboard, error JavaScript, navigasi, halaman pengguna, tabel prediksi/sensor, health check, dan proteksi API tanpa token |
+
+Bukti screenshot browser tersedia di folder ini (`image-15.png` sampai `image-19.png`). Screenshot
+mendokumentasikan tampilan login, dashboard, prediksi, sensor, dan response health API. Screenshot
+bukan pengganti laporan runner: jumlah PASS/FAIL dan tanggal eksekusi belum tercatat pada dokumen
+ini, sehingga tidak disimpulkan bahwa seluruh 14 test case lulus hanya berdasarkan keberadaan
+suite atau screenshot.
+=======
 | Pengujian Lanjutan Android | Pengujian validasi error login, ubah sandi, dan skenario negatif | **BELUM DIUJI** | Melengkapi cakupan pengujian perangkat Android di luar alur utama. |
 | `Testing 4` (Playwright) | Pengujian Web / Dashboard Admin via Playwright | **BELUM DIUJI** | Tahap pengujian otomatis antarmuka web setelah pengujian Android selesai. |
 
@@ -516,3 +545,4 @@ Perbedaan kondisi antara lapisan otomasi dan fungsi aplikasi perlu dibedakan sec
 
 ### Penutup
 Secara keseluruhan, proses pengujian aplikasi **LettuGrow (Smart Farming)** telah mencakup lapisan aplikasi mobile Flutter, layanan backend Flask beserta integrasi Machine Learning dan Firebase, serta verifikasi fungsionalitas utama langsung pada perangkat Android Infinix X6871. Namun demikian, keseluruhan rangkaian pengujian belum sepenuhnya selesai karena masih terdapat satu kendala teknis otomasi Appium pada `TC-NAV-001` yang memerlukan evaluasi lanjutan serta tahap pengujian web/dashboard admin menggunakan Playwright (`Testing 4`) yang belum dilaksanakan.
+>>>>>>> d35ae087d66efd1d4e689741a0ffd39f1eb954ba:Testing_Playwright/Testing.md

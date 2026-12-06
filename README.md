@@ -4,7 +4,7 @@
 
 Aplikasi mobile berbasis **Machine Learning** untuk membantu pengguna, khususnya petani selada, dalam memperoleh **estimasi waktu panen tanaman selada** berdasarkan data pertumbuhan dan kondisi lingkungan.
 
-> **Stack aktif (2026-12-03):** Flutter → Flask (autentikasi, CRUD, inferensi ML) → MySQL.
+> **Stack aktif (2026-12-07):** Flutter → Flask (autentikasi, CRUD, inferensi ML) → MySQL.
 > Laravel sudah dihapus; penyebutan Laravel pada catatan bertanggal di bagian bawah adalah arsip
 > implementasi sebelumnya, bukan petunjuk menjalankan backend.
 
@@ -514,23 +514,25 @@ Panel `/admin` tersedia beserta tes login dan CRUD admin.
 
 ---
 
-## 🟢 Minggu 13 — Regression & Compatibility Testing
+## 🟡 Minggu 13 — Regression & Compatibility Testing
 
 **Target:**
 
 * [x] Regression testing backend dan Flutter
 * [x] Pengujian API kontrak dengan Flutter
 * [x] Pengujian mode tamu dan sesi kedaluwarsa
-* [x] Pengujian pada emulator/perangkat Android
+* [x] Pengujian pada perangkat Android (Infinix X6871)
 * [ ] Pengujian kompatibilitas tambahan pada perangkat fisik lain
 
 **Output:**
 
-Kontrak Flutter–Flask lulus untuk auth, validasi, riwayat, sensor, dan error handling.
+Regression Flutter–Flask dan pemeriksaan Android sudah dilakukan. Satu skenario navigasi Appium
+masih gagal karena timeout pada WebdriverIO/Appium; pengecekan manual lewat ADB menunjukkan
+halaman Prediksi dapat dibuka. Pengujian pada perangkat fisik tambahan belum dilakukan.
 
 ---
 
-## 🟢 Minggu 14 — Performance & Bug Fixing
+## 🟡 Minggu 14 — Performance & Bug Fixing
 
 **Target:**
 
@@ -546,23 +548,28 @@ Release candidate lokal berhasil dengan Flask, MySQL, Firebase, dan Flutter.
 
 ---
 
-## 🟢 Minggu 15 — Final Evaluation & Testing
+## 🟡 Minggu 15 — Final Evaluation & Testing
 
 **Target:**
 
 * [x] Evaluasi ulang Machine Learning
 * [x] Final API dan regression test
 * [x] Final integration test backend
+* [x] Menyiapkan dan menjalankan pengujian E2E Playwright untuk dashboard admin/API
+* [x] Menjalankan pengujian E2E Appium pada perangkat Android
 * [x] Pembaruan dokumentasi dan panduan demo
 * [ ] Pengujian publikasi melalui tunnel pada semua lokasi jaringan
 
 **Output:**
 
-Versi akhir aplikasi dan dokumentasi siap untuk presentasi/demonstrasi.
+Versi akhir aplikasi dan dokumentasi siap untuk presentasi/demonstrasi. Pengujian otomatis
+Playwright mencakup login/admin dashboard, navigasi, tabel data, dan health/proteksi API. Appium
+telah menguji alur Android; rincian hasil dan kendala ada di dokumen bukti pengujian. Pengujian
+publik melalui tunnel di semua lokasi jaringan masih tertunda.
 
 ---
 
-## 🟢 Minggu 16 — Finalisasi & Demo
+## 🟡 Minggu 16 — Finalisasi & Demo
 
 **Target:**
 
@@ -570,7 +577,7 @@ Versi akhir aplikasi dan dokumentasi siap untuk presentasi/demonstrasi.
 * [x] Finalisasi dokumentasi
 * [x] Repository cleanup backend
 * [x] Finalisasi README
-* [x] Penyusunan bukti unit/API testing
+* [x] Penyusunan bukti unit/API dan E2E testing (Flutter, Flask, Playwright, Appium)
 * [ ] Presentasi final oleh tim
 
 **Output:**
@@ -597,13 +604,21 @@ Jenis pengujian yang digunakan:
 | White-box Testing           | Logic review + unit test       | Jalur logika penting                      |
 | Usability Testing           | Skenario / observasi           | Kemudahan penggunaan                      |
 | Compatibility Testing       | Android device/emulator        | Kompatibilitas perangkat                  |
+| Browser E2E Testing          | Playwright                      | Login/admin dashboard, navigasi, tabel, API health dan proteksi |
+| Android E2E Testing          | Appium + WebdriverIO            | Dashboard, form prediksi, proses prediksi, riwayat, navigasi     |
 | Performance Testing         | Response/inference measurement | Identifikasi bottleneck                   |
 
-Project memiliki target minimal **15 test case fungsional**. Pengujian backend saat ini mencakup
-**16 tes Flask**, sedangkan pengujian Flutter mencakup **80 tes** yang menguji domain, kontrak HTTP,
-auth, validator, repository, dan widget. Status detail dapat dilacak di `Documents/QA/RTM_Kelompok5.xlsx`.
-Beberapa pengujian berbasis perangkat, Firebase sungguhan, ngrok, dan keystore rilis perlu
-dieksekusi langsung pada laptop atau perangkat target.
+Project memiliki target minimal **15 test case fungsional**. Pengujian backend mencakup
+**16 tes Flask**, sedangkan pengujian Flutter mencakup **80 tes** untuk domain, kontrak HTTP, auth,
+validator, repository, dan widget. Pengujian Playwright sudah dilakukan; suite berisi **14 test
+case** untuk autentikasi, dashboard admin, navigasi, tabel data, dan health/proteksi API. Bukti
+screenshot tersedia di `Screenshots/Testing_Playwright/`.
+Pengujian Appium di perangkat Infinix X6871 mencatat **6 PASS dan 1 FAILED teknis** pada navigasi
+otomatis (`TC-NAV-001` timeout); halaman Prediksi tetap berhasil dibuka pada pemeriksaan manual
+ADB. Lihat [dokumen hasil pengujian](Screenshots/Testing_Playwright/Testing.md) untuk rincian
+Appium. Artefak repository yang diperiksa belum memuat ringkasan PASS/FAIL dan tanggal eksekusi
+Playwright; lengkapi ringkasan tersebut bila diperlukan sebagai bukti audit. Status traceability
+ada di `Documents/QA/RTM_Kelompok5.xlsx`.
 
 ---
 
@@ -674,6 +689,9 @@ Group_5_PBL/
 │   └── tool/                      launch, keystore, dan build rilis
 │
 ├── deploy/                        Flask/ngrok/MySQL dan Windows autostart
+├── e2e_playwright/                E2E browser untuk admin dashboard dan API
+├── e2e_appium/                    E2E Android menggunakan Appium/WebdriverIO
+├── Screenshots/Testing_Playwright/ Bukti screenshot dan ringkasan hasil pengujian
 ├── docs/                          PLAN.md dan RUNBOOK_MANUAL.md
 ├── Documents/                     Proposal, QA, RTM, testing, dan laporan
 ├── Screenshots/                   bukti visual aplikasi
