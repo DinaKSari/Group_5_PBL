@@ -223,7 +223,9 @@ Buka browser: `http://127.0.0.1:8000/admin/`
   - Package `com.lettgrow.app` berhasil dideteksi.
   - Dashboard berhasil dibaca oleh Appium (1 passing, durasi 5,2 detik).
 - **Status:** **PASS**
-- **Bukti Screenshot:** Lihat Bagian 5 (`image-20.png`).
+- **Bukti Screenshot:** Hasil eksekusi `connection.spec.js` pada terminal.
+
+![TC-CONN-001 Koneksi Appium dan pembacaan Dashboard](image-20.png)
 
 ---
 
@@ -240,7 +242,9 @@ Buka browser: `http://127.0.0.1:8000/admin/`
   - Appium berhasil menemukan `Catat Parameter Kebun`.
   - Hasil terminal: 1 passing, durasi test 3,4 detik.
 - **Status:** **PASS**
-- **Bukti Screenshot:** Lihat Bagian 5 (`image-23.png`).
+- **Bukti Screenshot:** Hasil eksekusi `dashboard.spec.js` pada terminal.
+
+![TC-DASH-001 Komponen utama Dashboard berhasil ditampilkan](image-23.png)
 
 ---
 
@@ -259,7 +263,11 @@ Buka browser: `http://127.0.0.1:8000/admin/`
   - Session WebDriver akhirnya terputus (`Timeout of 45000ms exceeded`).
   - Pemeriksaan ADB secara terpisah berhasil menunjukkan halaman Prediksi dengan tab Prediksi berstatus `selected="true"`.
 - **Status:** **FAILED**
-- **Bukti Screenshot:** Lihat Bagian 5 (`image-24.png`, serta `image-26.png` untuk inspeksi halaman Prediksi).
+- **Bukti Screenshot:** Hasil eksekusi `navigation.spec.js` dan inspeksi halaman Prediksi melalui `inspect-ui.spec.js`.
+
+![TC-NAV-001 Error timeout pada navigasi otomatis Appium](image-24.png)
+
+![Pemeriksaan tambahan UI Form Prediksi melalui inspect-ui.spec.js](image-26.png)
 
 ---
 
@@ -277,7 +285,9 @@ Buka browser: `http://127.0.0.1:8000/admin/`
   - Appium berhasil menemukan `Prediksi Waktu Panen`.
   - Hasil terminal: 1 passing, durasi test 3,3 detik.
 - **Status:** **PASS**
-- **Bukti Screenshot:** Lihat Bagian 5 (`image-27.png`).
+- **Bukti Screenshot:** Hasil eksekusi `prediction-form.spec.js` pada terminal.
+
+![TC-PRED-001 Form Prediksi berhasil ditampilkan](image-27.png)
 
 ---
 
@@ -353,41 +363,6 @@ Perbedaan kondisi antara lapisan otomasi dan fungsi aplikasi perlu dibedakan sec
 | **Otomasi Appium (`TC-NAV-001`)** | Mengalami `Request timed out` pada perintah `displayed` dan `screenshot` hingga session terputus. | **FAILED** (kendala teknis otomasi). |
 | **Pemeriksaan Manual via ADB** | Halaman Prediksi berhasil dibuka dan inspeksi UI menampilkan tab Prediksi dalam status `selected="true"`. | **Berhasil** diakses secara manual. |
 | **Fungsional Navigasi Aplikasi** | Tidak ditemukan error aplikasi saat halaman Prediksi dibuka maupun diperiksa lewat ADB/UI hierarchy. | **Belum terbukti rusak**; kegagalan Appium bukan bukti kerusakan fitur aplikasi. |
-
----
-
-### 5. Dokumentasi Screenshot
-
-#### A. `TC-CONN-001` — Koneksi Appium dan Pembacaan Dashboard
-Log eksekusi `connection.spec.js` menunjukkan perangkat terhubung, package `com.lettgrow.app` terdeteksi, dan Dashboard berhasil dibaca (`1 passing`, `5,2s`).
-
-![TC-CONN-001 Koneksi Appium dan pembacaan Dashboard](image-20.png)
-
-#### B. `TC-DASH-001` — Memastikan Komponen Utama Dashboard Ditampilkan
-Log eksekusi `dashboard.spec.js` menunjukkan seluruh komponen utama Dashboard ditemukan (`1 passing`, `3,4s`).
-
-![TC-DASH-001 Komponen utama Dashboard berhasil ditampilkan](image-23.png)
-
-#### C. `TC-NAV-001` — Navigasi Otomatis Dashboard ke Prediksi
-Log eksekusi `navigation.spec.js` menunjukkan `Request timed out` saat menjalankan `displayed` dan `screenshot`, sehingga session WebDriver terputus (`FAILED`).
-
-![TC-NAV-001 Error timeout pada navigasi otomatis Appium](image-24.png)
-
-#### D. `TC-PRED-001` — Memastikan Form Prediksi Ditampilkan
-Log eksekusi `prediction-form.spec.js` menunjukkan seluruh komponen utama Form Prediksi berhasil ditemukan (`1 passing`, `3,3s`).
-
-![TC-PRED-001 Form Prediksi berhasil ditampilkan](image-27.png)
-
-#### E. Pemeriksaan Tambahan (`inspect-ui.spec.js`)
-Pemeriksaan struktur UI (*XML hierarchy*) untuk memverifikasi keberadaan elemen navigasi bawah pada halaman Dashboard dan halaman Form Prediksi (termasuk tab Prediksi `selected="true"`).
-
-![Pemeriksaan tambahan UI navigasi Dashboard melalui inspect-ui.spec.js](image-22.png)
-
-![Pemeriksaan tambahan UI Form Prediksi melalui inspect-ui.spec.js](image-26.png)
-
-> *Catatan: Bukti screenshot untuk `TC-PRED-002` (`image-28.png`), `TC-PRED-003` (`image-29.png`), dan `TC-HIST-001` (`WhatsApp Image 2026-12-06 at 23.04.27.jpeg`) dilampirkan langsung pada masing-masing detail pengujian di Bagian 3 agar tampil tepat di bawah penjelasannya.*
-
----
 
 ### 6. Kesimpulan Sementara
 
