@@ -28,9 +28,12 @@ Endpoint utama:
 - `GET /api/predictions?limit=50` — riwayat prediksi pengguna; detail per ID mendukung GET, PUT, PATCH, DELETE.
 - `/api/sensor` — simpan dan baca pembacaan sensor; detail per ID mendukung GET, PUT, PATCH, DELETE.
 - `GET /api/sensor/latest` — sensor terbaru pengguna.
+- `/api/notifications` — mailbox notifikasi; GET, POST, dan PATCH untuk status dibaca, selalu dibatasi pada UID token Firebase.
 - `POST /api/devices` — daftarkan fingerprint token FCM.
 
 Data antar pengguna dipisahkan berdasarkan UID yang diambil dari Firebase ID token yang telah diverifikasi server. Client tidak dapat memilih UID target lewat payload. Token FCM mentah juga tidak disimpan.
+
+Tabel `notification_mailbox_entries` dibuat otomatis oleh metadata SQLAlchemy saat backend terhubung ke database. Untuk deploy database MySQL secara eksplisit, tersedia migrasi [2026_12_07_create_notification_mailbox.sql](api/migrations/2026_12_07_create_notification_mailbox.sql). Migrasi menambahkan tabel mailbox, indeks UID/tanggal, dan constraint unik per UID/notifikasi agar pengiriman ulang tidak membuat duplikat.
 
 ## Jalankan tes
 

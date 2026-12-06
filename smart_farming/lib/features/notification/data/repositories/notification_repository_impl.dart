@@ -1,11 +1,13 @@
 import 'dart:async';
 
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 import '../../../../core/failures.dart';
+import 'api_notification_mailbox_repository.dart';
 import '../../domain/entities/notification_entry.dart';
 import '../../domain/repositories/notification_repository.dart';
 import '../../domain/repositories/notification_mailbox_repository.dart';
@@ -25,9 +27,13 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   } catch (_) {}
 
   try {
-    await SharedPreferencesNotificationMailboxRepository().addNotification(
-      _entryFromMessage(message),
+    final localRepository = SharedPreferencesNotificationMailboxRepository(
+      currentUserId: () => FirebaseAuth.instance.currentUser?.uid,
     );
+    await ApiNotificationMailboxRepository(
+      localRepository: localRepository,
+      currentUserId: () => FirebaseAuth.instance.currentUser?.uid,
+    ).addNotification(_entryFromMessage(message));
   } catch (error, stackTrace) {
     debugPrint(
       '[NotificationRepo] Gagal menyimpan notifikasi background: $error\n$stackTrace',
@@ -160,7 +166,6 @@ class NotificationRepositoryImpl implements NotificationRepository {
     String? token;
     Failure? failure;
     try {
-      // Backend mengharapkan FCM token; register/onRegistered memaparkan
       // Firebase Installation ID, jadi getToken tetap dipakai.
       // ignore: deprecated_member_use
       token = await _messaging.getToken();

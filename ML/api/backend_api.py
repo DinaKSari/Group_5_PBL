@@ -16,7 +16,21 @@ from typing import Any, Callable
 from flask import Flask, current_app, g, jsonify, request
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
-from sqlalchemy import Date, DateTime, Integer, JSON, Numeric, String, Text, create_engine, select
+from sqlalchemy import (
+    Boolean,
+    Date,
+    DateTime,
+    Index,
+    Integer,
+    JSON,
+    Numeric,
+    String,
+    Text,
+    UniqueConstraint,
+    create_engine,
+    select,
+    update,
+)
 from sqlalchemy.engine import URL
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
 
@@ -92,6 +106,28 @@ class ActivityLog(Base):
     ip_address: Mapped[str | None] = mapped_column(String(45))
     created_at: Mapped[datetime] = mapped_column(DateTime, default=_utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=_utcnow, onupdate=_utcnow)
+
+
+class NotificationMailboxEntry(Base):
+    __tablename__ = "notification_mailbox_entries"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_uid: Mapped[str] = mapped_column(String(128), nullable=False)
+    notification_id: Mapped[str] = mapped_column(String(255), nullable=False)
+    title: Mapped[str] = mapped_column(String(255), nullable=False)
+    body: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=_utcnow)
+    route: Mapped[str] = mapped_column(String(255), default="/riwayat")
+    is_read: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+
+    __table_args__ = (
+        # FCM delivery can be observed through more than one app lifecycle callback.
+        # The same notification may only exist once per verified Firebase user.
+        UniqueConstraint(
+            "user_uid", "notification_id", name="uq_notification_mailbox_user_id"
+        ),
+        Index("idx_notification_mailbox_user_created", "user_uid", "created_at"),
+    )
 
 
 RANGES = {
@@ -594,6 +630,143 @@ def register_backend_routes(app: Flask, infer_features: Callable[[dict[str, floa
                     setattr(reading, key, value)
                 reading.lokasi, reading.source = location, source
                 return jsonify({"data": _sensor_json(reading)})
+        except Exception as exc:
+            return db_error_response(exc)
+
+    def notification_json(entry: NotificationMailboxEntry) -> dict[str, Any]:
+        created_at = entry.created_at
+        if created_at.tzinfo is None:
+            created_at = created_at.replace(tzinfo=timezone.utc)
+        return {
+            "id": entry.notification_id,
+            "title": entry.title,
+            "body": entry.body,
+            "createdAt": created_at.isoformat(),
+            "route": entry.route,
+            "isRead": entry.is_read,
+        }
+
+    @app.get("/api/notifications")
+    @limiter.limit("60 per minute")
+    @authenticated
+    def notification_mailbox_list():
+        try:
+            limit = min(100, max(1, int(request.args.get("limit", "100"))))
+        except ValueError:
+            limit = 100
+        try:
+            with _session_scope() as session:
+                entries = session.scalars(
+                    select(NotificationMailboxEntry)
+                    .where(NotificationMailboxEntry.user_uid == _identity()["uid"])
+                    .order_by(
+                        NotificationMailboxEntry.created_at.desc(),
+                        NotificationMailboxEntry.id.desc(),
+                    )
+                    .limit(limit)
+                ).all()
+                return jsonify({"data": [notification_json(entry) for entry in entries]})
+        except Exception as exc:
+            return db_error_response(exc)
+
+    @app.post("/api/notifications")
+    @limiter.limit("60 per minute")
+    @authenticated
+    def notification_mailbox_create():
+        body = _json_object()
+        errors: dict[str, list[str]] = {}
+        if body is None:
+            return jsonify({"message": "Body harus berupa JSON object.", "errors": {"body": ["Body harus berupa JSON object."]}}), 422
+
+        notification_id = body.get("id")
+        title = body.get("title")
+        message_body = body.get("body")
+        route = body.get("route", "/riwayat")
+        created_at_value = body.get("createdAt")
+        if not isinstance(notification_id, str) or not notification_id.strip() or len(notification_id) > 255:
+            errors["id"] = ["Field id wajib diisi dan maksimal 255 karakter."]
+        if not isinstance(title, str) or not title.strip() or len(title) > 255:
+            errors["title"] = ["Field title wajib diisi dan maksimal 255 karakter."]
+        if not isinstance(message_body, str) or not message_body.strip() or len(message_body) > 10000:
+            errors["body"] = ["Field body wajib diisi dan maksimal 10000 karakter."]
+        if not isinstance(route, str) or len(route) > 255:
+            errors["route"] = ["Field route tidak valid."]
+
+        allowed_routes = {"/home", "/prediksi", "/riwayat", "/profile", "/notifications"}
+        route = route if isinstance(route, str) and route in allowed_routes else "/riwayat"
+        if created_at_value is None:
+            created_at = _utcnow()
+        elif isinstance(created_at_value, str):
+            try:
+                created_at = datetime.fromisoformat(created_at_value.replace("Z", "+00:00"))
+                if created_at.tzinfo is not None:
+                    created_at = created_at.astimezone(timezone.utc).replace(tzinfo=None)
+            except ValueError:
+                created_at = _utcnow()
+                errors["createdAt"] = ["Field createdAt harus berupa tanggal ISO-8601."]
+        else:
+            created_at = _utcnow()
+            errors["createdAt"] = ["Field createdAt harus berupa teks ISO-8601."]
+        if errors:
+            return jsonify({"message": "Data notifikasi tidak valid.", "errors": errors}), 422
+
+        try:
+            with _session_scope() as session:
+                uid = _identity()["uid"]
+                entry = session.scalar(
+                    select(NotificationMailboxEntry).where(
+                        NotificationMailboxEntry.user_uid == uid,
+                        NotificationMailboxEntry.notification_id == notification_id,
+                    )
+                )
+                if entry is None:
+                    entry = NotificationMailboxEntry(
+                        user_uid=uid,
+                        notification_id=notification_id,
+                        title=title.strip(),
+                        body=message_body.strip(),
+                        created_at=created_at,
+                        route=route,
+                        is_read=False,
+                    )
+                    session.add(entry)
+                    session.flush()
+                return jsonify({"data": notification_json(entry)}), 201
+        except Exception as exc:
+            return db_error_response(exc)
+
+    @app.patch("/api/notifications/<string:notification_id>/read")
+    @limiter.limit("60 per minute")
+    @authenticated
+    def notification_mailbox_mark_read(notification_id: str):
+        try:
+            with _session_scope() as session:
+                entry = session.scalar(
+                    select(NotificationMailboxEntry).where(
+                        NotificationMailboxEntry.user_uid == _identity()["uid"],
+                        NotificationMailboxEntry.notification_id == notification_id,
+                    )
+                )
+                if entry is None:
+                    return jsonify({"message": "Notifikasi tidak ditemukan."}), 404
+                entry.is_read = True
+                session.flush()
+                return jsonify({"data": notification_json(entry)})
+        except Exception as exc:
+            return db_error_response(exc)
+
+    @app.patch("/api/notifications/read-all")
+    @limiter.limit("30 per minute")
+    @authenticated
+    def notification_mailbox_mark_all_read():
+        try:
+            with _session_scope() as session:
+                session.execute(
+                    update(NotificationMailboxEntry)
+                    .where(NotificationMailboxEntry.user_uid == _identity()["uid"])
+                    .values(is_read=True)
+                )
+                return jsonify({"message": "Notifikasi berhasil ditandai dibaca."})
         except Exception as exc:
             return db_error_response(exc)
 
