@@ -34,3 +34,5 @@ key.properties
 deploy/logs/
 deploy/tunnel.config.json
 deploy/last-url.txt
+
+ML/api/firebase-service-account.json

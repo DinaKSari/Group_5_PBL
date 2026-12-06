@@ -10,7 +10,8 @@ Dokumen ini mencatat tahapan pengujian aplikasi **LettuGrow**: pengujian unit & 
 | :--- | :--- | :--- |
 | **Testing 1** | Unit & Widget Test Flutter (`flutter test`) | ✅ **PASS (80/80)** |
 | **Testing 2** | Backend Flask — health, auth token, CRUD & ML (`pytest` + manual API) | ✅ **PASS** |
-| **Testing 3** | Pengujian Perangkat Android (Infinix X6871) + Playwright | ⏳ Belum dilakukan |
+| **Testing 3** | Pengujian Aplikasi Android Menggunakan Appium (Infinix X6871) | 🔄 **Sebagian Selesai** *(6 PASS, 1 FAILED teknis)* |
+| **Testing 4** | Pengujian Web / Playwright | ⏳ Belum dilakukan |
 
 ---
 
@@ -132,7 +133,7 @@ $auth = Invoke-RestMethod -Uri "https://identitytoolkit.googleapis.com/v1/accoun
 $token = $auth.idToken
 ```
 
-![Pengambilan Firebase ID token akun demo]![alt text](image-14.png)
+![Pengambilan Firebase ID token akun demo](image-10.png)
 
 #### Langkah E — Uji endpoint dengan token
 ```powershell
@@ -175,3 +176,209 @@ Buka browser: `http://127.0.0.1:8000/admin/`
 - Koneksi end-to-end dari perangkat Android dicatat di Testing 3.
 
 ---
+
+## Testing 3 — Pengujian Aplikasi Android Menggunakan Appium
+
+### 1. Informasi Pengujian
+
+| Atribut | Keterangan |
+| :--- | :--- |
+| **Nama Aplikasi** | Smart Farming (LettuGrow) |
+| **Platform** | Android |
+| **Perangkat** | Infinix X6871 |
+| **Package** | `com.lettgrow.app` |
+| **Tools** | Appium 4.0.2, WebdriverIO, UiAutomator2 *(serta ADB untuk pemeriksaan manual terpisah)* |
+| **Tujuan Pengujian** | Memverifikasi koneksi Appium ke perangkat Android serta menguji tampilan Dashboard, Form Prediksi, dan navigasi antar-halaman secara otomatis. |
+
+---
+
+### 2. Ringkasan Hasil Pengujian
+
+| ID Test Case | Nama Pengujian | Metode | Status | Keterangan Singkat |
+| :--- | :--- | :--- | :---: | :--- |
+| `TC-CONN-001` | Koneksi Appium dan pembacaan Dashboard | Otomatis (`connection.spec.js`) | **PASS** | Perangkat terhubung, package `com.lettgrow.app` dan Dashboard terbaca (5,2 detik). |
+| `TC-DASH-001` | Memastikan komponen utama Dashboard ditampilkan | Otomatis (`dashboard.spec.js`) | **PASS** | Komponen utama Dashboard ditemukan seluruhnya (3,4 detik). |
+| `TC-NAV-001` | Navigasi otomatis Dashboard ke Prediksi | Otomatis (`navigation.spec.js`) | **FAILED** | Timeout saat memeriksa `displayed` dan `screenshot`; sesi WebDriver terputus. |
+| `TC-PRED-001` | Memastikan Form Prediksi ditampilkan | Otomatis (`prediction-form.spec.js`) | **PASS** | Seluruh elemen utama Form Prediksi Panen ditemukan (3,3 detik). |
+| `TC-PRED-002` | Pengujian Input Form Prediksi | Otomatis (`prediction-input.spec.js`) | **PASS** | Lokasi `Kebun Percobaan 1` terisi dan 2 slider parameter terdeteksi (4,2 detik). |
+| `TC-PRED-003` | Pengujian Proses Prediksi Panen | E2E Aplikasi & Dashboard Admin | **PASS** | Estimasi panen 25 hari lagi dan aktivitas `prediction.created` tercatat di dashboard admin. |
+| `TC-HIST-001` | Pengujian Riwayat Prediksi | Verifikasi UI Android (Infinix X6871) | **PASS** | Data `Kebun Percobaan 1` tampil di Riwayat (Input: 6 Des 2026, Panen: Kamis, 31 Des 2026, 25 hari lagi). |
+
+> **Catatan:** `inspect-ui.spec.js` merupakan pemeriksaan tambahan terhadap elemen navigasi bawah dan halaman Prediksi (inspeksi XML hierarchy), bukan test case fungsional tersendiri.
+
+---
+
+### 3. Detail Hasil Pengujian
+
+#### `TC-CONN-001` — Koneksi Appium dan Pembacaan Dashboard
+- **Tujuan:** Memastikan Appium dapat terhubung dengan perangkat Android, membuka aplikasi `com.lettgrow.app`, dan membaca halaman Dashboard.
+- **Skenario / Langkah Pengujian (`connection.spec.js`):**
+  1. Mengaktifkan aplikasi `com.lettgrow.app` ke *foreground*.
+  2. Menunggu 3 detik hingga aplikasi siap.
+  3. Memeriksa nama package aktif melalui `getCurrentPackage()`.
+  4. Mengambil struktur UI (`getPageSource()`) dan memeriksa teks Dashboard (`PARAMETER KRITIS`, `Mulai Prediksi Baru`, atau `Catat Parameter Kebun`).
+- **Hasil yang Diharapkan:** Package terdeteksi sebagai `com.lettgrow.app` dan elemen Dashboard berhasil dibaca.
+- **Hasil Aktual:**
+  - Appium berhasil terhubung dengan perangkat.
+  - Package `com.lettgrow.app` berhasil dideteksi.
+  - Dashboard berhasil dibaca oleh Appium (1 passing, durasi 5,2 detik).
+- **Status:** **PASS**
+- **Bukti Screenshot:** Hasil eksekusi `connection.spec.js` pada terminal.
+
+![TC-CONN-001 Koneksi Appium dan pembacaan Dashboard](image-20.png)
+
+---
+
+#### `TC-DASH-001` — Memastikan Komponen Utama Dashboard Ditampilkan
+- **Tujuan:** Memastikan seluruh komponen utama pada halaman Dashboard ditampilkan dengan benar.
+- **Skenario / Langkah Pengujian (`dashboard.spec.js`):**
+  1. Mengaktifkan aplikasi `com.lettgrow.app` ke *foreground* dan menunggu 2 detik.
+  2. Mengambil struktur UI halaman menggunakan `getPageSource()`.
+  3. Memeriksa keberadaan teks `PARAMETER KRITIS`, `Mulai Prediksi Baru`, dan `Catat Parameter Kebun`.
+- **Hasil yang Diharapkan:** Ketiga komponen utama Dashboard ditemukan pada tampilan aplikasi.
+- **Hasil Aktual:**
+  - Appium berhasil menemukan `PARAMETER KRITIS`.
+  - Appium berhasil menemukan `Mulai Prediksi Baru`.
+  - Appium berhasil menemukan `Catat Parameter Kebun`.
+  - Hasil terminal: 1 passing, durasi test 3,4 detik.
+- **Status:** **PASS**
+- **Bukti Screenshot:** Hasil eksekusi `dashboard.spec.js` pada terminal.
+
+![TC-DASH-001 Komponen utama Dashboard berhasil ditampilkan](image-23.png)
+
+---
+
+#### `TC-NAV-001` — Navigasi Otomatis Dashboard ke Prediksi
+- **Tujuan:** Menguji apakah pengguna dapat berpindah dari halaman Dashboard ke tab/halaman Prediksi secara otomatis.
+- **Skenario / Langkah Pengujian (`navigation.spec.js`):**
+  1. Mengaktifkan aplikasi `com.lettgrow.app`.
+  2. Menemukan dan menekan tab `Beranda\nTab 1 of 4`.
+  3. Menemukan dan menekan tab `Prediksi\nTab 2 of 4`.
+  4. Memverifikasi tampilan `Form Prediksi Panen`.
+- **Hasil yang Diharapkan:** Navigasi otomatis menekan tab Prediksi dan menampilkan halaman Form Prediksi Panen.
+- **Hasil Aktual:**
+  - Appium berhasil membuat WebDriver session.
+  - Terjadi `Request timed out` ketika menjalankan pemeriksaan elemen `displayed`.
+  - Perintah `screenshot` juga mengalami *timeout*.
+  - Session WebDriver akhirnya terputus (`Timeout of 45000ms exceeded`).
+  - Pemeriksaan ADB secara terpisah berhasil menunjukkan halaman Prediksi dengan tab Prediksi berstatus `selected="true"`.
+- **Status:** **FAILED**
+- **Bukti Screenshot:** Hasil eksekusi `navigation.spec.js` dan inspeksi halaman Prediksi melalui `inspect-ui.spec.js`.
+
+![TC-NAV-001 Error timeout pada navigasi otomatis Appium](image-24.png)
+
+![Pemeriksaan tambahan UI Form Prediksi melalui inspect-ui.spec.js](image-26.png)
+
+---
+
+#### `TC-PRED-001` — Memastikan Form Prediksi Ditampilkan
+- **Tujuan:** Memastikan halaman Form Prediksi beserta elemen-elemen utamanya tampil dengan benar.
+- **Skenario / Langkah Pengujian (`prediction-form.spec.js`):**
+  1. Mengaktifkan aplikasi `com.lettgrow.app` dan menunggu 2 detik.
+  2. Mengambil struktur UI halaman menggunakan `getPageSource()`.
+  3. Memeriksa keberadaan teks `Form Prediksi Panen`, `Info Penanaman`, `Tanggal Input Prediksi`, dan `Prediksi Waktu Panen`.
+- **Hasil yang Diharapkan:** Keempat teks/komponen utama Form Prediksi ditemukan pada UI aplikasi.
+- **Hasil Aktual:**
+  - Appium berhasil menemukan `Form Prediksi Panen`.
+  - Appium berhasil menemukan `Info Penanaman`.
+  - Appium berhasil menemukan `Tanggal Input Prediksi`.
+  - Appium berhasil menemukan `Prediksi Waktu Panen`.
+  - Hasil terminal: 1 passing, durasi test 3,3 detik.
+- **Status:** **PASS**
+- **Bukti Screenshot:** Hasil eksekusi `prediction-form.spec.js` pada terminal.
+
+![TC-PRED-001 Form Prediksi berhasil ditampilkan](image-27.png)
+
+---
+
+#### `TC-PRED-002` — Pengujian Input Form Prediksi
+- **Tujuan:** Memastikan kolom input Lokasi Tanam dapat diisi dan komponen slider parameter prediksi terdeteksi pada Form Prediksi.
+- **Skenario / Langkah Pengujian (`prediction-input.spec.js`):**
+  1. Mengaktifkan aplikasi `com.lettgrow.app` ke *foreground* dan menunggu 1,5 detik.
+  2. Memastikan halaman `Form Prediksi Panen` terbuka.
+  3. Memeriksa kolom input Lokasi Tanam (`android.widget.EditText`) dan mengisi nilai `Kebun Percobaan 1`.
+  4. Memeriksa keberadaan komponen slider parameter prediksi (`android.widget.SeekBar`).
+  5. Memastikan tombol `Prediksi Waktu Panen` ditampilkan.
+- **Hasil yang Diharapkan:** Kolom Lokasi Tanam dapat menerima input `Kebun Percobaan 1`, minimal dua slider parameter terdeteksi, dan tombol prediksi tampil.
+- **Hasil Aktual:**
+  - Kolom Lokasi Tanam berhasil diisi dengan nilai `Kebun Percobaan 1`.
+  - Dua slider parameter prediksi berhasil terdeteksi (`Jumlah slider ditemukan: 2`).
+  - Tombol `Prediksi Waktu Panen` tampil di layar.
+  - Hasil terminal: 1 passing, durasi test 4,2 detik.
+- **Status:** **PASS**
+- **Bukti Screenshot:** Hasil eksekusi `prediction-input.spec.js` pada terminal.
+
+![TC-PRED-002 Pengujian input Lokasi Tanam dan deteksi 2 slider](image-28.png)
+
+---
+
+#### `TC-PRED-003` — Pengujian Proses Prediksi Panen
+- **Tujuan:** Memastikan pengiriman data prediksi dari aplikasi memproses estimasi waktu panen di backend dan mencatat log aktivitas pada dashboard admin.
+- **Skenario / Langkah Pengujian:**
+  1. Mengisi parameter tanaman dan lokasi `Kebun Percobaan 1` pada Form Prediksi.
+  2. Mengirimkan data prediksi melalui tombol `Prediksi Waktu Panen`.
+  3. Memeriksa hasil estimasi panen dan mengecek tabel **Aktivitas terbaru** pada dashboard admin Flask.
+- **Hasil yang Diharapkan:** Data prediksi diproses dan menghasilkan estimasi hari menuju panen, serta tercatat sebagai aktivitas `prediction.created` pada dashboard admin.
+- **Hasil Aktual:**
+  - Pengiriman data prediksi untuk lokasi `Kebun Percobaan 1` berhasil diproses.
+  - Hasil estimasi panen yang dihasilkan adalah **25 hari lagi**.
+  - Pada dashboard admin tercatat aktivitas `prediction.created` dengan deskripsi: `Prediksi panen untuk Kebun Percobaan 1: 25 hari lagi.` (Total prediksi dan data sensor tercatat berjumlah `6`).
+- **Status:** **PASS**
+- **Bukti Screenshot:** Tampilan dashboard admin yang mencatat aktivitas `prediction.created` untuk `Kebun Percobaan 1`.
+
+![TC-PRED-003 Bukti aktivitas prediction.created pada dashboard admin](image-29.png)
+
+---
+
+#### `TC-HIST-001` — Pengujian Riwayat Prediksi
+- **Tujuan:** Memastikan hasil prediksi yang baru dikirim tersimpan dan ditampilkan dengan benar pada halaman Riwayat Prediksi di aplikasi Android.
+- **Skenario / Langkah Pengujian:**
+  1. Membuka tab **Riwayat** pada navigasi bawah aplikasi di perangkat Android (Infinix X6871).
+  2. Memeriksa daftar riwayat untuk memastikan entri `Kebun Percobaan 1` muncul beserta tanggal input, estimasi panen, dan sisa harinya.
+- **Hasil yang Diharapkan:** Entri riwayat prediksi `Kebun Percobaan 1` tampil pada halaman Riwayat dengan data yang sesuai hasil pengiriman sebelumnya.
+- **Hasil Aktual:**
+
+| Data Riwayat Prediksi | Nilai yang Ditampilkan |
+| :--- | :--- |
+| **Lokasi** | `Kebun Percobaan 1` |
+| **Tanggal Input** | 6 Desember 2026 (`Input: 6 Des 2026`) |
+| **Estimasi Panen** | Kamis, 31 Desember 2026 (`Panen: Kamis, 31 Des 2026`) |
+| **Sisa Waktu** | 25 hari lagi (`25 HARI LAGI`) |
+
+- **Status:** **PASS**
+- **Bukti Screenshot:** Tampilan halaman **Riwayat Prediksi** pada aplikasi Android (screenshot WhatsApp: `WhatsApp Image 2026-12-06 at 23.04.27.jpeg`).
+
+![TC-HIST-001 Tampilan halaman Riwayat Prediksi untuk Kebun Percobaan 1](WhatsApp%20Image%202026-12-06%20at%2023.04.27.jpeg)
+
+---
+
+### 4. Analisis Kendala Pengujian
+
+Pada `TC-NAV-001`, kegagalan terjadi saat skrip otomatis melakukan pemeriksaan visibilitas elemen (`displayed`) dan pengambilan tangkapan layar (`screenshot`). Terdapat indikasi gangguan komunikasi atau respons pada interaksi antara **WebdriverIO (WDIO)**, **Appium**, dan **UiAutomator2** ketika mengakses elemen interaktif di perangkat Android. Penyebab spesifik dari *timeout* tersebut belum teridentifikasi dari log yang tersedia.
+
+Perbedaan kondisi antara lapisan otomasi dan fungsi aplikasi perlu dibedakan secara tegas:
+
+| Aspek | Kondisi Aktual | Kesimpulan |
+| :--- | :--- | :--- |
+| **Otomasi Appium (`TC-NAV-001`)** | Mengalami `Request timed out` pada perintah `displayed` dan `screenshot` hingga session terputus. | **FAILED** (kendala teknis otomasi). |
+| **Pemeriksaan Manual via ADB** | Halaman Prediksi berhasil dibuka dan inspeksi UI menampilkan tab Prediksi dalam status `selected="true"`. | **Berhasil** diakses secara manual. |
+| **Fungsional Navigasi Aplikasi** | Tidak ditemukan error aplikasi saat halaman Prediksi dibuka maupun diperiksa lewat ADB/UI hierarchy. | **Belum terbukti rusak**; kegagalan Appium bukan bukti kerusakan fitur aplikasi. |
+
+### 6. Kesimpulan Sementara
+
+1. Pengujian koneksi Appium ke perangkat Android (`TC-CONN-001`) **berhasil** (`PASS`).
+2. Pengujian tampilan komponen utama Dashboard (`TC-DASH-001`) **berhasil** (`PASS`).
+3. Pengujian tampilan Form Prediksi (`TC-PRED-001`) dan pemeriksaan input Form Prediksi (`TC-PRED-002`) **berhasil** (`PASS`).
+4. Pengujian proses pengiriman prediksi panen (`TC-PRED-003`) **berhasil** (`PASS`), ditunjukkan oleh estimasi 25 hari lagi dan log `prediction.created` pada dashboard admin.
+5. Pengujian tampilan data pada halaman Riwayat Prediksi (`TC-HIST-001`) **berhasil** (`PASS`) dengan rincian lokasi `Kebun Percobaan 1`, input 6 Desember 2026, dan estimasi panen Kamis, 31 Desember 2026.
+6. Pengujian navigasi otomatis dari Dashboard ke halaman Prediksi (`TC-NAV-001`) **masih mengalami kendala teknis** *timeout* pada lapisan Appium/WDIO/UiAutomator2 (`FAILED`), namun fitur navigasi aplikasi belum terbukti bermasalah karena pemeriksaan manual tetap menunjukkan halaman dapat diakses.
+
+---
+
+### 7. Rencana Pengujian Selanjutnya
+
+| ID Test Case | Nama Pengujian | Status | Keterangan |
+| :--- | :--- | :---: | :--- |
+| `TC-NAV-001` *(Ulang)* | Investigasi dan uji ulang navigasi otomatis | **BELUM DIUJI** | Menyelidiki penyebab *timeout* `displayed`/`screenshot` pada WDIO–Appium–UiAutomator2. |
+| Pengujian Lanjutan Android | Pengujian autentikasi, profil, dan validasi error di Appium | **BELUM DIUJI** | Melengkapi cakupan E2E Android pada fitur login, logout, dan halaman profil. |
+| `Testing 4` (Playwright) | Pengujian Web / Dashboard Admin via Playwright | **BELUM DIUJI** | Tahap pengujian otomatis antarmuka web setelah pengujian Android selesai. |
