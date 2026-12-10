@@ -517,28 +517,114 @@ Perbedaan kondisi antara lapisan otomasi dan fungsi aplikasi perlu dibedakan sec
 ### Penutup
 Secara keseluruhan, proses pengujian aplikasi **LettuGrow (Smart Farming)** telah mencakup lapisan aplikasi mobile Flutter, layanan backend Flask beserta integrasi Machine Learning dan Firebase, serta verifikasi fungsionalitas utama langsung pada perangkat Android Infinix X6871. Namun demikian, keseluruhan rangkaian pengujian belum sepenuhnya selesai karena masih terdapat satu kendala teknis otomasi Appium pada `TC-NAV-001` yang memerlukan evaluasi lanjutan serta tahap pengujian web/dashboard admin menggunakan Playwright (`Testing 4`) yang belum dilaksanakan.
 
+# TESTING 4 – WEB DASHBOARD FLASK ADMIN
 
-TESTING 4 WEB 
+Pengujian ini dilakukan untuk memastikan dashboard administrasi berbasis Flask dapat digunakan dengan baik, termasuk pengelolaan data, tampilan informasi, serta keamanan akses admin.
 
-tes Halaman login web flask
-![alt text](image-39.png) 
+---
 
-Login admin 
-![alt text](image-40.png)
+## 1. Pengujian Halaman Login Web Flask
 
-Uji halaman data prediksi
-![alt text](image-41.png)
+**Gambar:** `image-39.png`
 
-Uji fitur edit prediksi
-![alt text](image-42.png)
+![Halaman login admin web Flask](image-39.png)
 
-saya disini mengubah bagian suhu dan ph nya dan sistemnya berjalan dengan lancar walaupun ketika suhu itu juga ada aturannya cuma rentan dari 15 - 38 saja
+**Penjelasan:** Memastikan halaman login admin dapat dibuka dan menampilkan form nama pengguna serta kata sandi.
 
-![alt text](image-43.png)
-ini hasilnya
+## 2. Pengujian Login Admin
 
-Uji fitur edit prediksi
-![alt text](image-44.png)
+**Gambar:** `image-40.png`
 
-Uji fitur edit data sensor
-![alt text](image-45.png)
+![Dashboard admin setelah login berhasil](image-40.png)
+
+**Penjelasan:** Memastikan akun admin yang valid dapat melakukan autentikasi dan diarahkan ke halaman dashboard.
+
+## 3. Pengujian Halaman Data Prediksi
+
+**Gambar:** `image-41.png`
+
+![Halaman data prediksi](image-41.png)
+
+**Penjelasan:** Memastikan halaman prediksi dapat menampilkan data prediksi yang tersimpan di sistem.
+
+## 4. Pengujian Fitur Edit Prediksi
+
+**Gambar:** `image-42.png`, `image-43.png`, dan `image-44.png`
+
+![Form edit prediksi](image-42.png)
+![Hasil perubahan data prediksi](image-43.png)
+![Tampilan data setelah proses pengeditan](image-44.png)
+
+**Penjelasan:**
+- Menguji kemampuan admin dalam membuka dan mengedit data prediksi.
+- Pada pengujian ini dilakukan perubahan pada parameter suhu dan pH.
+- Sistem berhasil memproses perubahan yang dilakukan.
+- Terdapat validasi rentang suhu, yaitu 15–38°C. Nilai di luar rentang tersebut tidak boleh dianggap sebagai input valid.
+- Gambar di atas menjadi bukti proses pengeditan dan hasilnya.
+
+## 5. Pengujian Fitur Edit Data Sensor
+
+**Gambar:** `image-45.png`
+
+![Hasil edit data sensor](image-45.png)
+
+**Penjelasan:** Memeriksa halaman dan fitur pengeditan data sensor pada dashboard admin. Berdasarkan hasil pengujian, halaman data sensor dapat dibuka dan perubahan data sensor berhasil disimpan. Pengujian ini hanya membahas data sensor, tanpa mengasumsikan bahwa perubahan data prediksi otomatis mengubah data sensor.
+
+## 6. Pengujian Halaman Pengguna
+
+**Gambar:** `image-47.png`
+
+![Halaman pengguna](image-47.png)
+
+**Penjelasan:** Memastikan halaman pengguna dapat dibuka dan menampilkan informasi pengguna yang tersimpan.
+
+## 7. Pengujian Log Aktivitas
+
+**Gambar:** `image-46.png`
+
+![Halaman log aktivitas](image-46.png)
+
+**Penjelasan:** Memastikan sistem dapat menampilkan riwayat aktivitas admin dan aktivitas lain yang tercatat, termasuk waktu, jenis aktivitas, deskripsi, dan alamat IP.
+
+## 8. Pengujian Keamanan Akses Tanpa Login
+
+**Gambar:** `image-48.png` dan `image-49.png`
+
+![Halaman login saat dashboard diakses tanpa autentikasi](image-48.png)
+![Dashboard dapat diakses setelah login](image-49.png)
+
+**Penjelasan:**
+- Membuka URL dashboard secara langsung melalui browser Incognito tanpa melakukan login.
+- Sistem mengarahkan pengguna ke halaman login admin.
+- Setelah login berhasil, dashboard dapat diakses kembali.
+- Hal ini menunjukkan bahwa akses dashboard memerlukan autentikasi admin.
+
+## 9. Pengujian Tombol Logout
+
+**Gambar:** `image-50.png`
+
+![Kembali ke halaman login setelah logout](image-50.png)
+
+**Penjelasan:**
+- Menguji tombol Keluar untuk mengakhiri sesi admin.
+- Setelah logout, pengguna diarahkan kembali ke halaman login.
+- Ketika URL dashboard dibuka kembali, sistem meminta autentikasi ulang.
+
+---
+
+### Rekapitulasi Hasil Pengujian
+
+| ID Pengujian | Skenario Pengujian | Hasil |
+| :--- | :--- | :--- |
+| TC-ADMIN-001 | Membuka halaman login | PASS |
+| TC-ADMIN-002 | Login admin | PASS |
+| TC-ADMIN-003 | Melihat data prediksi | PASS |
+| TC-ADMIN-004 | Membuka form edit prediksi | PASS |
+| TC-ADMIN-005 | Melihat data sensor | PASS |
+| TC-ADMIN-006 | Edit data sensor | PASS |
+| TC-ADMIN-007 | Melihat data pengguna | PASS |
+| TC-ADMIN-008 | Melihat log aktivitas | PASS |
+| TC-ADMIN-009 | Akses dashboard tanpa login | PASS |
+| TC-ADMIN-010 | Logout dan pembatasan akses kembali | PASS |
+
+Berdasarkan pengujian yang dilakukan, fitur utama Web Dashboard Flask Admin berhasil dijalankan sesuai skenario pengujian.
