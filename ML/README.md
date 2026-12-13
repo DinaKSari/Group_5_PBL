@@ -29,9 +29,21 @@ Endpoint utama:
 - `/api/sensor` — simpan dan baca pembacaan sensor; detail per ID mendukung GET, PUT, PATCH, DELETE.
 - `GET /api/sensor/latest` — sensor terbaru pengguna.
 - `/api/notifications` — mailbox notifikasi; GET, POST, dan PATCH untuk status dibaca, selalu dibatasi pada UID token Firebase.
-- `POST /api/devices` — daftarkan fingerprint token FCM.
+- `POST /api/devices` — daftarkan token FCM perangkat (upsert per fingerprint).
 
-Data antar pengguna dipisahkan berdasarkan UID yang diambil dari Firebase ID token yang telah diverifikasi server. Client tidak dapat memilih UID target lewat payload. Token FCM mentah juga tidak disimpan.
+Data antar pengguna dipisahkan berdasarkan UID yang diambil dari Firebase ID token yang telah diverifikasi server. Client tidak dapat memilih UID target lewat payload.
+
+## Push reminder panen (APScheduler)
+
+Saat backend dijalankan via `python app.py`, scheduler reminder otomatis aktif:
+
+- Job cron harian pada `REMINDER_HOUR`:`REMINDER_MINUTE` (default 07:00) ditambah job catch-up 15 detik setelah start.
+- `check_harvest_reminders` memindai prediksi dengan `harvest_date` hari ini ("Saatnya Panen Selada") dan `harvest_date` H-`REMINDER_HARI_SEBELUM` (default 7; "Menuju Panen: 7 Hari Lagi"), membuat entri `notification_mailbox_entries` (anti-duplikat per UID/notification-id), lalu mengirim FCM `MulticastMessage` ke seluruh token di `device_tokens` milik user tersebut.
+- Token yang dibalas FCM dengan error `UNREGISTERED` dihapus otomatis dari `device_tokens`.
+- Tanpa `FIREBASE_CREDENTIALS` yang valid, push dilewati dengan peringatan log; entri mailbox tetap tersimpan sehingga aplikasi tetap melihat reminder via `GET /api/notifications`.
+- Matikan dengan `REMINDER_ENABLED=0`.
+
+Client Flutter wajib: mengirim token FCM ke `POST /api/devices` setelah login, dan menampilkan notifikasi dari `/api/notifications` (push hanya pemicu, isi pesan di-deliver lewat mailbox).
 
 Tabel `notification_mailbox_entries` dibuat otomatis oleh metadata SQLAlchemy saat backend terhubung ke database. Untuk deploy database MySQL secara eksplisit, tersedia migrasi [2026_12_07_create_notification_mailbox.sql](api/migrations/2026_12_07_create_notification_mailbox.sql). Migrasi menambahkan tabel mailbox, indeks UID/tanggal, dan constraint unik per UID/notifikasi agar pengiriman ulang tidak membuat duplikat.
 
