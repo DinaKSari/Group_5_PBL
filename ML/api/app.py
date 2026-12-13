@@ -149,14 +149,15 @@ app.config.update(
 )
 
 try:
-    from .backend_api import register_backend_routes  # noqa: E402
+    from .backend_api import register_backend_routes, start_harvest_reminders  # noqa: E402
 except ImportError:
-    from backend_api import register_backend_routes  # noqa: E402
+    from backend_api import register_backend_routes, start_harvest_reminders  # noqa: E402
 
 register_backend_routes(app, infer_features)
 
 
 if __name__ == "__main__":
+    start_harvest_reminders(app)
     host = os.getenv("HOST", "0.0.0.0")
     port = int(os.getenv("PORT", 8000))
     app.run(host=host, port=port, debug=False)

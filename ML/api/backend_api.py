@@ -7,7 +7,7 @@ import math
 import os
 import threading
 from contextlib import contextmanager
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from functools import wraps
 from pathlib import Path
@@ -128,6 +128,18 @@ class NotificationMailboxEntry(Base):
         ),
         Index("idx_notification_mailbox_user_created", "user_uid", "created_at"),
     )
+
+
+class DeviceToken(Base):
+    __tablename__ = "device_tokens"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_uid: Mapped[str] = mapped_column(String(128), index=True, nullable=False)
+    token_fingerprint: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
+    fcm_token: Mapped[str] = mapped_column(Text, nullable=False)
+    platform: Mapped[str | None] = mapped_column(String(32))
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=_utcnow)
+    last_seen_at: Mapped[datetime] = mapped_column(DateTime, default=_utcnow, onupdate=_utcnow)
 
 
 RANGES = {
@@ -789,9 +801,22 @@ def register_backend_routes(app: Flask, infer_features: Callable[[dict[str, floa
         fingerprint = hashlib.sha256(token.encode("utf-8")).hexdigest()[:16]
         try:
             with _session_scope() as session:
-                _record_activity(session, uid=_identity()["uid"], event="device.registered",
+                uid = _identity()["uid"]
+                device = session.scalar(
+                    select(DeviceToken).where(DeviceToken.token_fingerprint == fingerprint)
+                )
+                if device is None:
+                    session.add(DeviceToken(
+                        user_uid=uid, token_fingerprint=fingerprint,
+                        fcm_token=token.strip(), platform=platform,
+                    ))
+                else:
+                    device.user_uid = uid
+                    device.fcm_token = token.strip()
+                    device.platform = platform or device.platform
+                _record_activity(session, uid=uid, event="device.registered",
                                  description="Perangkat notifikasi didaftarkan.",
-                                 properties={"user_uid": _identity()["uid"],
+                                 properties={"user_uid": uid,
                                              "token_fingerprint": fingerprint, "platform": platform})
             return jsonify({"message": "Device terdaftar."}), 201
         except Exception as exc:
@@ -800,3 +825,173 @@ def register_backend_routes(app: Flask, infer_features: Callable[[dict[str, floa
     @app.errorhandler(429)
     def rate_limit_exceeded(_error):
         return jsonify({"message": "Terlalu banyak permintaan. Coba lagi sebentar."}), 429
+
+
+# --------------------------------------------------------------------------
+# Scheduler pengingat panen: mailbox (in-app) + push FCM ke perangkat terdaftar.
+# --------------------------------------------------------------------------
+
+def _firebase_admin_app():
+    credentials_path = os.getenv("FIREBASE_CREDENTIALS") or os.getenv("GOOGLE_APPLICATION_CREDENTIALS")
+    if not credentials_path:
+        raise RuntimeError("firebase_config_missing")
+    path = Path(credentials_path).expanduser()
+    if not path.is_absolute():
+        candidates = (Path(__file__).resolve().parent / path, Path.cwd() / path)
+        path = next((candidate for candidate in candidates if candidate.is_file()), candidates[0])
+    if not path.is_file():
+        raise RuntimeError("firebase_config_missing")
+    try:
+        import firebase_admin
+        from firebase_admin import credentials as fa_credentials
+    except Exception as exc:
+        raise RuntimeError("firebase_admin_unavailable") from exc
+    try:
+        return firebase_admin.get_app()
+    except ValueError:
+        options = {"projectId": os.getenv("FIREBASE_PROJECT_ID")} if os.getenv("FIREBASE_PROJECT_ID") else None
+        return firebase_admin.initialize_app(fa_credentials.Certificate(str(path)), options=options)
+
+
+def _push_reminders_to_users(app: Flask, messages: dict[str, tuple[str, str]]) -> int:
+    """Kirim satu MulticastMessage per user; token mati (UNREGISTERED) dibuang."""
+    tokens_by_uid: dict[str, list[str]] = {}
+    try:
+        with _session_scope() as session:
+            rows = session.scalars(
+                select(DeviceToken).where(DeviceToken.user_uid.in_(list(messages)))
+            ).all()
+        for row in rows:
+            tokens_by_uid.setdefault(row.user_uid, []).append(row.fcm_token)
+    except Exception:
+        app.logger.exception("Gagal membaca device token untuk push")
+        return 0
+    if not any(tokens_by_uid.values()):
+        return 0
+    try:
+        firebase_app = _firebase_admin_app()
+        from firebase_admin import messaging
+    except RuntimeError as exc:
+        app.logger.warning("Push FCM dilewati (%s); entri mailbox tetap tersimpan.", exc)
+        return 0
+    pushed = 0
+    invalid_tokens: list[str] = []
+    for uid, (title, body) in messages.items():
+        tokens = tokens_by_uid.get(uid) or []
+        if not tokens:
+            continue
+        message = messaging.MulticastMessage(
+            tokens=tokens,
+            notification=messaging.Notification(title=title, body=body),
+            data={"route": "/riwayat"},
+        )
+        try:
+            response = messaging.send_each_for_multicast(message, app=firebase_app)
+        except Exception:
+            app.logger.exception("messaging.send_each_for_multicast gagal untuk user %s", uid)
+            continue
+        for index, result in enumerate(response.responses):
+            if getattr(result, "success", False):
+                continue
+            exc = getattr(result, "exception", None)
+            code = str(getattr(exc, "code", "") or "")
+            if code.upper() == "UNREGISTERED":
+                invalid_tokens.append(tokens[index])
+        if getattr(response, "success_count", 0):
+            pushed += 1
+    if invalid_tokens:
+        try:
+            with _session_scope() as session:
+                session.query(DeviceToken).filter(
+                    DeviceToken.fcm_token.in_(invalid_tokens)
+                ).delete(synchronize_session=False)
+        except Exception:
+            app.logger.exception("Gagal membersihkan token FCM mati")
+    return pushed
+
+
+def check_harvest_reminders(app: Flask) -> dict[str, int]:
+    """Scan prediksi panen hari ini & H-N, isi mailbox (anti-duplikat), lalu push FCM."""
+    horizon = max(1, int(os.getenv("REMINDER_HARI_SEBELUM", "7")))
+    today = date.today()
+    created = 0
+    pending: dict[str, tuple[str, str]] = {}
+    try:
+        with _session_scope() as session:
+            groups = (
+                ("due", session.scalars(select(Prediction).where(
+                    Prediction.harvest_date == today,
+                    Prediction.user_uid.is_not(None),
+                )).all()),
+                (f"soon{horizon}", session.scalars(select(Prediction).where(
+                    Prediction.harvest_date == today + timedelta(days=horizon),
+                    Prediction.user_uid.is_not(None),
+                )).all()),
+            )
+            for kind, records in groups:
+                for record in records:
+                    if kind == "due":
+                        title = "Saatnya Panen Selada"
+                        body = (f"Selada di {record.lokasi} diperkirakan siap panen hari ini "
+                                f"(estimasi {record.estimated_total_hst} HST).")
+                    else:
+                        title = f"Menuju Panen: {horizon} Hari Lagi"
+                        body = (f"Selada di {record.lokasi} diperkirakan panen pada "
+                                f"{record.harvest_date.isoformat()} (estimasi "
+                                f"{record.estimated_total_hst} HST).")
+                    notification_id = f"harvest-reminder-{record.id}-{kind}"
+                    exists = session.scalar(
+                        select(NotificationMailboxEntry).where(
+                            NotificationMailboxEntry.user_uid == record.user_uid,
+                            NotificationMailboxEntry.notification_id == notification_id,
+                        )
+                    )
+                    if exists is not None:
+                        continue
+                    session.add(NotificationMailboxEntry(
+                        user_uid=record.user_uid, notification_id=notification_id,
+                        title=title, body=body, route="/riwayat", is_read=False,
+                    ))
+                    session.flush()
+                    created += 1
+                    pending[record.user_uid] = (title, body)
+    except Exception:
+        app.logger.exception("Pemeriksaan reminder panen gagal")
+        return {"created": 0, "pushed_users": 0}
+    pushed = _push_reminders_to_users(app, pending) if pending else 0
+    app.logger.info("Reminder panen: %d entri mailbox baru, %d user dikirim push.", created, pushed)
+    return {"created": created, "pushed_users": pushed}
+
+
+def start_harvest_reminders(app: Flask) -> None:
+    """Pasang APScheduler: cron harian (REMINDER_HOUR:REMINDER_MINUTE) + catch-up saat start."""
+    if os.getenv("REMINDER_ENABLED", "1").lower() in {"0", "false", "no"}:
+        app.logger.info("Scheduler reminder panen dinonaktifkan (REMINDER_ENABLED).")
+        return
+    if "harvest_scheduler" in app.extensions:
+        return
+    try:
+        from apscheduler.schedulers.background import BackgroundScheduler
+        from apscheduler.triggers.cron import CronTrigger
+        from apscheduler.triggers.date import DateTrigger
+    except ImportError:
+        app.logger.warning("APScheduler tidak terpasang; reminder terjadwal nonaktif.")
+        return
+    hour = int(os.getenv("REMINDER_HOUR", "7"))
+    minute = int(os.getenv("REMINDER_MINUTE", "0"))
+
+    def job() -> None:
+        # APScheduler menjalankan job di thread sendiri tanpa app context;
+        # _session_scope() butuh current_app, jadi context di-push di sini.
+        with app.app_context():
+            check_harvest_reminders(app)
+
+    scheduler = BackgroundScheduler(daemon=True)
+    scheduler.add_job(job, CronTrigger(hour=hour, minute=minute),
+                      id="harvest-reminder-harian", replace_existing=True)
+    scheduler.add_job(job, DateTrigger(run_date=datetime.now() + timedelta(seconds=15)),
+                      id="harvest-reminder-saat-start", replace_existing=True)
+    scheduler.start()
+    app.extensions["harvest_scheduler"] = scheduler
+    app.logger.info("Scheduler reminder panen aktif (harian %02d:%02d + catch-up 15s saat start).",
+                    hour, minute)
