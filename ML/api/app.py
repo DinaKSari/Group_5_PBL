@@ -129,12 +129,19 @@ def infer_features(clean: dict) -> dict:
 
     is_ready = days_left <= 0 or stage_id == 2
 
+    # backend_api menulis kolom predictions.ml_model dari key ini; tanpa key,
+    # seluruh riwayat prediksi tersimpan dengan ml_model NULL.
+    reg_name = (meta.get("regression") or {}).get("selected_model", "model.joblib")
+    cls_name = (meta.get("classification") or {}).get("selected_model") if cls_model else None
+    selected = f"regresi={reg_name}" + (f", klasifikasi={cls_name}" if cls_name else "")
+
     return {
         "days_left": days_left,
         "estimated_total_hst": int(round(clean["umur_hst"] + days_left)),
         "current_umur_hst": clean["umur_hst"],
         "harvest_date": harvest.isoformat(),
         "ready": is_ready,
+        "selected_model": selected,
         "classification": {
             "stage_id": stage_id,
             "growth_stage": stage_label,
