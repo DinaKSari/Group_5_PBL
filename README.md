@@ -909,8 +909,14 @@ Endpoint utama berada di prefix `/api` dan memerlukan Firebase Bearer token, kec
 | `GET /api/predictions` | Riwayat pribadi; tersedia juga GET/PUT/PATCH/DELETE per ID |
 | `/api/sensor` | POST/GET daftar sensor; detail mendukung GET/PUT/PATCH/DELETE |
 | `GET /api/sensor/latest` | Pembacaan sensor terbaru untuk user aktif |
-| `POST /api/devices` | Catat fingerprint token FCM, token mentah tidak disimpan |
-| `GET /api/health` | Status backend dan ketersediaan model |
+| `/api/notifications` | Mailbox notifikasi per user; GET, POST, PATCH status dibaca |
+| `POST /api/devices` | Registrasi token FCM perangkat (upsert per fingerprint) |
+| `GET /api/health` | Status backend, ketersediaan model, dan project Firebase yang dipakai |
+
+Backend juga menjalankan scheduler reminder panen (APScheduler): setiap hari pada jam
+`REMINDER_HOUR` (default 07:00) serta catch-up saat server menyala, ia menulis notifikasi
+"Saatnya Panen" / "Menuju Panen H-7" ke mailbox user lalu mengirim push FCM ke perangkat
+terdaftar. Detail: `ML/README.md`.
 
 Panel admin di `/admin` menampilkan ringkasan, prediksi, data sensor, pengguna Firebase, dan log
 aktivitas. Admin dapat mengedit/menghapus prediksi dan pembacaan sensor; perubahan prediksi akan
