@@ -451,7 +451,10 @@ def register_backend_routes(app: Flask, infer_features: Callable[[dict[str, floa
         return jsonify({"status": "ok", "backend": "flask", "models_loaded": {
             "regression": app.config.get("REGRESSION_MODEL_LOADED", False),
             "classification": app.config.get("CLASSIFICATION_MODEL_LOADED", False),
-        }, "database": "ok"})
+        }, "database": "ok",
+        # Token yang diterbitkan project lain (mis. google-services.json lama)
+        # akan ditolak auth; field ini membuat project yang diharapkan terlihat dari luar.
+        "firebase_project": os.getenv("FIREBASE_PROJECT_ID")})
 
     @app.post("/api/predict")
     @limiter.limit("30 per minute")
