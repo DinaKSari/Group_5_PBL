@@ -612,10 +612,10 @@ Project memiliki target minimal **15 test case fungsional**. Pengujian backend m
 **16 tes Flask**, sedangkan pengujian Flutter mencakup **80 tes** untuk domain, kontrak HTTP, auth,
 validator, repository, dan widget. Pengujian Playwright sudah dilakukan; suite berisi **14 test
 case** untuk autentikasi, dashboard admin, navigasi, tabel data, dan health/proteksi API. Bukti
-screenshot tersedia di `Screenshots/Testing_Playwright/`.
+screenshot tersedia di `Testing_Playwright/`.
 Pengujian Appium di perangkat Infinix X6871 mencatat **6 PASS dan 1 FAILED teknis** pada navigasi
 otomatis (`TC-NAV-001` timeout); halaman Prediksi tetap berhasil dibuka pada pemeriksaan manual
-ADB. Lihat [dokumen hasil pengujian](Screenshots/Testing_Playwright/Testing.md) untuk rincian
+ADB. Lihat [dokumen hasil pengujian](Testing_Playwright/Testing.md) untuk rincian
 Appium. Artefak repository yang diperiksa belum memuat ringkasan PASS/FAIL dan tanggal eksekusi
 Playwright; lengkapi ringkasan tersebut bila diperlukan sebagai bukti audit. Status traceability
 ada di `Documents/QA/RTM_Kelompok5.xlsx`.
