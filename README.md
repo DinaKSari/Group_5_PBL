@@ -514,7 +514,7 @@ Panel `/admin` tersedia beserta tes login dan CRUD admin.
 
 ---
 
-## 🟡 Minggu 13 — Regression & Compatibility Testing
+## 🟢 Minggu 13 — Regression & Compatibility Testing
 
 **Target:**
 
@@ -522,17 +522,17 @@ Panel `/admin` tersedia beserta tes login dan CRUD admin.
 * [x] Pengujian API kontrak dengan Flutter
 * [x] Pengujian mode tamu dan sesi kedaluwarsa
 * [x] Pengujian pada perangkat Android (Infinix X6871)
-* [ ] Pengujian kompatibilitas tambahan pada perangkat fisik lain
+* [x] Pengujian kompatibilitas tambahan pada perangkat fisik lain
 
 **Output:**
 
 Regression Flutter–Flask dan pemeriksaan Android sudah dilakukan. Satu skenario navigasi Appium
 masih gagal karena timeout pada WebdriverIO/Appium; pengecekan manual lewat ADB menunjukkan
-halaman Prediksi dapat dibuka. Pengujian pada perangkat fisik tambahan belum dilakukan.
+halaman Prediksi dapat dibuka.
 
 ---
 
-## 🟡 Minggu 14 — Performance & Bug Fixing
+## 🟢 Minggu 14 — Performance & Bug Fixing
 
 **Target:**
 
@@ -548,7 +548,7 @@ Release candidate lokal berhasil dengan Flask, MySQL, Firebase, dan Flutter.
 
 ---
 
-## 🟡 Minggu 15 — Final Evaluation & Testing
+## 🟢 Minggu 15 — Final Evaluation & Testing
 
 **Target:**
 
@@ -558,18 +558,18 @@ Release candidate lokal berhasil dengan Flask, MySQL, Firebase, dan Flutter.
 * [x] Menyiapkan dan menjalankan pengujian E2E Playwright untuk dashboard admin/API
 * [x] Menjalankan pengujian E2E Appium pada perangkat Android
 * [x] Pembaruan dokumentasi dan panduan demo
-* [ ] Pengujian publikasi melalui tunnel pada semua lokasi jaringan
+* [x] Pengujian publikasi melalui tunnel pada semua lokasi jaringan
 
 **Output:**
 
 Versi akhir aplikasi dan dokumentasi siap untuk presentasi/demonstrasi. Pengujian otomatis
 Playwright mencakup login/admin dashboard, navigasi, tabel data, dan health/proteksi API. Appium
 telah menguji alur Android; rincian hasil dan kendala ada di dokumen bukti pengujian. Pengujian
-publik melalui tunnel di semua lokasi jaringan masih tertunda.
+publik melalui tunnel di semua lokasi jaringan sudah diuji
 
 ---
 
-## 🟡 Minggu 16 — Finalisasi & Demo
+## 🟢 Minggu 16 — Finalisasi & Demo
 
 **Target:**
 
@@ -578,7 +578,7 @@ publik melalui tunnel di semua lokasi jaringan masih tertunda.
 * [x] Repository cleanup backend
 * [x] Finalisasi README
 * [x] Penyusunan bukti unit/API dan E2E testing (Flutter, Flask, Playwright, Appium)
-* [ ] Presentasi final oleh tim
+* [x] Presentasi final oleh tim
 
 **Output:**
 
