@@ -4,7 +4,7 @@
 
 .DESCRIPTION
     Menutup risiko "ngrok hidup, backend mati" (PLAN 2.5.2): setelah boot, tanpa login
-    dan tanpa mengetik apa pun, MySQL -> Flask -> Laravel -> ngrok dinyalakan berurutan
+    dan tanpa mengetik apa pun, MySQL -> Flask API -> ngrok dinyalakan berurutan
     dan dijaga tetap hidup oleh letugrow-tunnel.ps1.
 
     Butuh hak Administrator sekali saja (Task Scheduler tingkat sistem).
@@ -94,7 +94,7 @@ $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoi
     -ExecutionTimeLimit (New-TimeSpan -Seconds 0)
 
 Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Principal $principal `
-    -Settings $settings -Description 'LettuGrow: nyalakan MySQL, Flask ML, Laravel, dan ngrok saat boot; jaga tetap hidup.' -Force | Out-Null
+    -Settings $settings -Description 'LettuGrow: nyalakan MySQL, Flask API, dan ngrok saat boot; jaga tetap hidup.' -Force | Out-Null
 
 Write-Host ''
 Write-Host "Task terdaftar: $TaskName" -ForegroundColor Green
@@ -103,4 +103,4 @@ Write-Host "  Start-ScheduledTask -TaskName '$TaskName'"
 Write-Host "  Get-Content '$(Join-Path $deployDir 'logs\autostart.log')' -Tail 20"
 Write-Host 'Bongkar lagi: .\uninstall-autostart.ps1' -ForegroundColor DarkGray
 Write-Host ''
-Write-Warning 'Mulai sekarang, siapa pun yang menyalakan laptop ini akan langsung menyalakan server publik. Pastikan APP_DEBUG=false dan admin panel sudah diganti passwordnya (RUNBOOK R10).'
+Write-Warning 'Mulai sekarang, siapa pun yang menyalakan laptop ini akan langsung menyalakan server publik. Pastikan Flask tidak dalam mode debug dan kredensial lokal aman.'

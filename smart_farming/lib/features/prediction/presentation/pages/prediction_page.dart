@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -123,6 +125,7 @@ class _PrediksiPageState extends ConsumerState<PrediksiPage> {
         location: request.location ?? '',
         inputDate: request.inputDate ?? result.inputDate,
         daysLeft: result.daysLeft,
+        harvestDate: result.harvestDate,
         parameters: request,
       );
 
@@ -579,11 +582,10 @@ class SubmitBar extends StatelessWidget {
   }
 }
 
-/// Modal BottomSheet interaktif untuk menampilkan kartu hasil prediksi multi-task:
+/// Modal BottomSheet interaktif untuk menampilkan kartu hasil prediksi:
 /// 1. Estimasi sisa hari & tanggal panen (Regresi)
 /// 2. Fase pertumbuhan tanaman (Klasifikasi)
-/// 3. Profil mikroklimat & rekomendasi nutrisi (Klusterisasi)
-class PredictionResultBottomSheet extends StatelessWidget {
+class PredictionResultBottomSheet extends StatefulWidget {
   const PredictionResultBottomSheet({
     super.key,
     required this.result,
@@ -597,6 +599,40 @@ class PredictionResultBottomSheet extends StatelessWidget {
   final VoidCallback onViewHistory;
   final VoidCallback onDone;
 
+  @override
+  State<PredictionResultBottomSheet> createState() =>
+      _PredictionResultBottomSheetState();
+}
+
+class _PredictionResultBottomSheetState
+    extends State<PredictionResultBottomSheet> {
+  Timer? _countdownTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    _scheduleCountdownRefresh();
+  }
+
+  void _scheduleCountdownRefresh() {
+    final now = DateTime.now();
+    final nextDay = DateTime(now.year, now.month, now.day + 1);
+    _countdownTimer = Timer(
+      nextDay.difference(now) + const Duration(milliseconds: 100),
+      () {
+        if (!mounted) return;
+        setState(() {});
+        _scheduleCountdownRefresh();
+      },
+    );
+  }
+
+  @override
+  void dispose() {
+    _countdownTimer?.cancel();
+    super.dispose();
+  }
+
   Color _getStageColor(String stage) {
     if (stage.contains('Semai')) return Colors.blue.shade700;
     if (stage.contains('Vegetatif')) return AppColors.primary;
@@ -605,6 +641,8 @@ class PredictionResultBottomSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final result = widget.result;
+    final entry = widget.entry;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final stageColor = _getStageColor(result.growthStage);
     final req = entry.parameters;
@@ -785,7 +823,7 @@ class PredictionResultBottomSheet extends StatelessWidget {
           ),
           const SizedBox(height: 14),
 
-          // Fase Pertumbuhan (Klasifikasi) & Kluster Lingkungan
+          // Fase Pertumbuhan (Klasifikasi)
           Row(
             children: [
               // Badge Klasifikasi Fase
@@ -833,52 +871,6 @@ class PredictionResultBottomSheet extends StatelessWidget {
                   ),
                 ),
               ),
-              const SizedBox(width: 10),
-              // Badge Kluster Lingkungan
-              Expanded(
-                child: Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: AppColors.bg,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: AppColors.border),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Row(
-                        children: [
-                          Icon(
-                            Icons.bubble_chart_outlined,
-                            size: 16,
-                            color: AppColors.primary,
-                          ),
-                          SizedBox(width: 6),
-                          Text(
-                            'Profil Lingkungan',
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: AppColors.muted,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        result.clusterDesc,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.bold,
-                          color: AppColors.text,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
             ],
           ),
           const SizedBox(height: 14),
@@ -891,23 +883,31 @@ class PredictionResultBottomSheet extends StatelessWidget {
               borderRadius: BorderRadius.circular(12),
             ),
             child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceAround,
+              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
               children: [
-                _MiniParam(
-                  icon: Icons.thermostat_outlined,
-                  label: '${req.temperature}°C',
+                Expanded(
+                  child: _MiniParam(
+                    icon: Icons.thermostat_outlined,
+                    label: '${req.temperature.toStringAsFixed(1)}°C',
+                  ),
                 ),
-                _MiniParam(
-                  icon: Icons.cloud_outlined,
-                  label: '${req.humidity.toInt()}%',
+                Expanded(
+                  child: _MiniParam(
+                    icon: Icons.cloud_outlined,
+                    label: '${req.humidity.toInt()}%',
+                  ),
                 ),
-                _MiniParam(
-                  icon: Icons.science_outlined,
-                  label: '${req.tds.toInt()} PPM',
+                Expanded(
+                  child: _MiniParam(
+                    icon: Icons.science_outlined,
+                    label: '${req.tds.toInt()} PPM',
+                  ),
                 ),
-                _MiniParam(
-                  icon: Icons.water_drop_outlined,
-                  label: 'pH ${req.ph}',
+                Expanded(
+                  child: _MiniParam(
+                    icon: Icons.water_drop_outlined,
+                    label: 'pH ${req.ph.toStringAsFixed(1)}',
+                  ),
                 ),
               ],
             ),
@@ -916,7 +916,7 @@ class PredictionResultBottomSheet extends StatelessWidget {
 
           // Action Buttons
           FilledButton.icon(
-            onPressed: onViewHistory,
+            onPressed: widget.onViewHistory,
             style: FilledButton.styleFrom(
               backgroundColor: AppColors.primary,
               minimumSize: const Size.fromHeight(48),
@@ -932,7 +932,7 @@ class PredictionResultBottomSheet extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           OutlinedButton(
-            onPressed: onDone,
+            onPressed: widget.onDone,
             style: OutlinedButton.styleFrom(
               minimumSize: const Size.fromHeight(46),
               side: const BorderSide(color: AppColors.border),
@@ -962,15 +962,20 @@ class _MiniParam extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
       children: [
         Icon(icon, size: 16, color: AppColors.primary),
         const SizedBox(width: 4),
-        Text(
-          label,
-          style: const TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
-            color: AppColors.text,
+        Flexible(
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: AppColors.text,
+            ),
           ),
         ),
       ],

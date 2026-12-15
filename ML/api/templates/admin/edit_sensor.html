@@ -1,0 +1,18 @@
+{% extends 'admin/base.html' %}
+{% block title %}Edit Data Sensor · LettuGrow{% endblock %}
+{% block content %}
+  <section class="panel form">
+    <h1>Edit Data Sensor #{{ record.id }}</h1>
+    <form method="post">
+      <input type="hidden" name="csrf_token" value="{{ admin_csrf_token() }}">
+      <label for="lokasi">Lokasi</label><input id="lokasi" name="lokasi" maxlength="120" required value="{{ values.get('lokasi', record.lokasi or 'Kebun') }}">
+      <label for="umur_hst">Umur (HST)</label><input id="umur_hst" name="umur_hst" type="number" min="1" max="45" step="0.01" required value="{{ values.get('umur_hst', record.umur_hst) }}">
+      <label for="suhu">Suhu (°C)</label><input id="suhu" name="suhu" type="number" min="10" max="40" step="0.01" required value="{{ values.get('suhu', record.suhu) }}">
+      <label for="kelembapan">Kelembapan (%)</label><input id="kelembapan" name="kelembapan" type="number" min="30" max="100" step="0.01" required value="{{ values.get('kelembapan', record.kelembapan) }}">
+      <label for="tds">TDS</label><input id="tds" name="tds" type="number" min="200" max="1500" step="0.01" required value="{{ values.get('tds', record.tds) }}">
+      <label for="ph">pH</label><input id="ph" name="ph" type="number" min="4" max="9" step="0.01" required value="{{ values.get('ph', record.ph) }}">
+      <label for="source">Sumber</label><select id="source" name="source"><option value="manual" {% if values.get('source', record.source) == 'manual' %}selected{% endif %}>manual</option><option value="simulasi" {% if values.get('source', record.source) == 'simulasi' %}selected{% endif %}>simulasi</option></select>
+      <div class="actions"><button type="submit">Simpan</button><a class="button" href="{{ url_for('admin.sensors') }}">Batal</a></div>
+    </form>
+  </section>
+{% endblock %}

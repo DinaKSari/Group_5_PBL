@@ -1,42 +1,25 @@
-"""
-Microservice ML (Flask) untuk Smart Farming Selada:
-1. Regresi      : Estimasi hari menuju panen (days_left)
-2. Klasifikasi  : Prediksi fase pertumbuhan / kesiapan panen (Semai, Vegetatif, Siap Panen)
-3. Klusterisasi : Analisis profil lingkungan & nutrisi mikroklimat tanaman (Cosine K-Means)
-
-Endpoint:
-GET  /health   -> status + metadata ketiga model ML
-POST /predict  -> {umur_hst, suhu, kelembapan, tds, ph} -> estimasi lengkap
-
-Jalankan:  python app.py
-Default bind = 127.0.0.1:5000 — microservice ini hanya untuk Laravel, BUKAN publik.
-Laravel wajib mengirim header `X-ML-Token` sama dengan env `ML_SHARED_SECRET`;
-kalau env itu kosong, /predict menolak semua request (fail closed).
-"""
+"""Flask backend Smart Farming: Firebase auth, CRUD MySQL, and ML inference."""
 from __future__ import annotations
 
-import functools
 import json
 import os
+import secrets
 from datetime import date, timedelta
 from pathlib import Path
 
 import joblib
 import numpy as np
 import pandas as pd
-from flask import Flask, jsonify, request
+from flask import Flask, jsonify
 from flask_cors import CORS
-
-try:
-    from .cosine_kmeans import SphericalKMeans  # noqa: F401 - register artifact class for package imports
-except ImportError:
-    from cosine_kmeans import SphericalKMeans  # noqa: F401 - script execution from ML/api
+from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent
+# Backend configuration is kept local to this Flask service.
+load_dotenv(BASE_DIR / ".env")
 ARTIFACTS = BASE_DIR / "artifacts"
 REG_MODEL_PATH = ARTIFACTS / "model.joblib"
 CLS_MODEL_PATH = ARTIFACTS / "classifier.joblib"
-CLUSTER_MODEL_PATH = ARTIFACTS / "cluster.joblib"
 META_PATH = ARTIFACTS / "features.json"
 
 DEFAULT_RANGES = {
@@ -54,38 +37,27 @@ DEFAULT_STAGE_LABELS = {
 }
 
 app = Flask(__name__)
-# Default: tidak ada CORS sama sekali. Isi ML_CORS_ORIGINS="http://localhost:8000"
-# hanya kalau memang ada pemanggil browser yang sah (mis. dashboard admin lokal).
-_cors_origins = os.getenv("ML_CORS_ORIGINS", "")
+app.secret_key = os.getenv("FLASK_SECRET_KEY") or secrets.token_hex(32)
+app.config.update(
+    ADMIN_USERNAME=os.getenv("ADMIN_USERNAME", ""),
+    ADMIN_PASSWORD_HASH=os.getenv("ADMIN_PASSWORD_HASH", ""),
+    ADMIN_SESSION_SECRET_CONFIGURED=bool(os.getenv("FLASK_SECRET_KEY")),
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE="Lax",
+    SESSION_COOKIE_SECURE=os.getenv("SESSION_COOKIE_SECURE", "false").lower() == "true",
+)
+# Default: tidak ada CORS sama sekali. Isi API_CORS_ORIGINS bila Flutter Web
+# atau dashboard browser memang dijalankan dari origin yang berbeda.
+_cors_origins = os.getenv("API_CORS_ORIGINS", os.getenv("ML_CORS_ORIGINS", ""))
 if _cors_origins:
     CORS(app, resources={r"/*": {"origins": [o.strip() for o in _cors_origins.split(",") if o.strip()]}})
 
-ML_SHARED_SECRET = os.getenv("ML_SHARED_SECRET", "")
-
-
-def internal_only(fn):
-    """Hanya Laravel yang boleh memanggil model. Tanpa secret yang cocok → 401,
-    termasuk ketika env di sisi Flask kosong (fail closed)."""
-
-    @functools.wraps(fn)
-    def wrapper(*args, **kwargs):
-        given = request.headers.get("X-ML-Token", "")
-        if not ML_SHARED_SECRET or given != ML_SHARED_SECRET:
-            return jsonify({"error": "Endpoint internal: token layanan tidak valid."}), 401
-        return fn(*args, **kwargs)
-
-    return wrapper
-
 reg_model = joblib.load(REG_MODEL_PATH) if REG_MODEL_PATH.exists() else None
 cls_model = joblib.load(CLS_MODEL_PATH) if CLS_MODEL_PATH.exists() else None
-cluster_model = joblib.load(CLUSTER_MODEL_PATH) if CLUSTER_MODEL_PATH.exists() else None
-
 meta = json.loads(META_PATH.read_text(encoding="utf-8")) if META_PATH.exists() else {}
 FEATURES = meta.get("features", list(DEFAULT_RANGES))
-ENV_FEATURES = meta.get("env_features", ["suhu", "kelembapan", "tds", "ph"])
 RANGES = meta.get("ranges", DEFAULT_RANGES)
 STAGE_LABELS = meta.get("stage_labels", DEFAULT_STAGE_LABELS)
-CLUSTER_PROFILES = meta.get("clustering", {}).get("profiles", {})
 
 
 def validate(payload) -> tuple[dict | None, list[str]]:
@@ -124,27 +96,22 @@ def health():
             "models_loaded": {
                 "regression": reg_model is not None,
                 "classification": cls_model is not None,
-                "clustering": cluster_model is not None,
             },
             "dataset_source": meta.get("dataset_source"),
             "n_rows": meta.get("n_rows"),
             "features": FEATURES,
             "regression_meta": meta.get("regression"),
             "classification_meta": meta.get("classification"),
-            "clustering_meta": meta.get("clustering"),
         }
     )
 
 
-@app.post("/predict")
-@internal_only
-def predict():
+def infer_features(clean: dict) -> dict:
     if reg_model is None:
-        return jsonify({"error": "Model belum dilatih. Jalankan 'python train.py'."}), 503
-
-    clean, errors = validate(request.get_json(silent=True) or {})
-    if errors:
-        return jsonify({"error": "Validasi gagal.", "errors": errors}), 422
+        raise RuntimeError("Model belum dilatih. Jalankan 'python train.py'.")
+    _, model_errors = validate(clean)
+    if model_errors:
+        raise ValueError(" ".join(model_errors))
 
     feature_df = pd.DataFrame([[clean[f] for f in FEATURES]], columns=FEATURES)
 
@@ -160,39 +127,44 @@ def predict():
         stage_id = 0 if clean["umur_hst"] <= 14 else (1 if clean["umur_hst"] <= 35 else 2)
     stage_label = STAGE_LABELS.get(str(stage_id), STAGE_LABELS.get(stage_id, "Tidak Diketahui"))
 
-    # 3. Klusterisasi: profil lingkungan & mikroklimat
-    cluster_id = None
-    cluster_info = None
-    if cluster_model is not None:
-        env_df = pd.DataFrame([[clean[f] for f in ENV_FEATURES]], columns=ENV_FEATURES)
-        cluster_id = int(cluster_model.predict(env_df)[0])
-        cluster_info = CLUSTER_PROFILES.get(str(cluster_id), {
-            "description": f"Cluster {cluster_id}"
-        })
-
     is_ready = days_left <= 0 or stage_id == 2
 
-    return jsonify(
-        {
-            "days_left": days_left,
-            "estimated_total_hst": int(round(clean["umur_hst"] + days_left)),
-            "current_umur_hst": clean["umur_hst"],
-            "harvest_date": harvest.isoformat(),
-            "ready": is_ready,
-            "classification": {
-                "stage_id": stage_id,
-                "growth_stage": stage_label,
-            },
-            "clustering": {
-                "cluster_id": cluster_id,
-                "profile": cluster_info,
-            },
-            "features_used": {f: clean[f] for f in FEATURES},
-        }
-    )
+    # backend_api menulis kolom predictions.ml_model dari key ini; tanpa key,
+    # seluruh riwayat prediksi tersimpan dengan ml_model NULL.
+    reg_name = (meta.get("regression") or {}).get("selected_model", "model.joblib")
+    cls_name = (meta.get("classification") or {}).get("selected_model") if cls_model else None
+    selected = f"regresi={reg_name}" + (f", klasifikasi={cls_name}" if cls_name else "")
+
+    return {
+        "days_left": days_left,
+        "estimated_total_hst": int(round(clean["umur_hst"] + days_left)),
+        "current_umur_hst": clean["umur_hst"],
+        "harvest_date": harvest.isoformat(),
+        "ready": is_ready,
+        "selected_model": selected,
+        "classification": {
+            "stage_id": stage_id,
+            "growth_stage": stage_label,
+        },
+        "features_used": {f: clean[f] for f in FEATURES},
+    }
+
+
+app.config.update(
+    REGRESSION_MODEL_LOADED=reg_model is not None,
+    CLASSIFICATION_MODEL_LOADED=cls_model is not None,
+)
+
+try:
+    from .backend_api import register_backend_routes, start_harvest_reminders  # noqa: E402
+except ImportError:
+    from backend_api import register_backend_routes, start_harvest_reminders  # noqa: E402
+
+register_backend_routes(app, infer_features)
 
 
 if __name__ == "__main__":
-    host = os.getenv("HOST", "127.0.0.1")
-    port = int(os.getenv("PORT", 5000))
+    start_harvest_reminders(app)
+    host = os.getenv("HOST", "0.0.0.0")
+    port = int(os.getenv("PORT", 8000))
     app.run(host=host, port=port, debug=False)

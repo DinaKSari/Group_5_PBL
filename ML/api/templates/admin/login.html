@@ -1,0 +1,18 @@
+{% extends 'admin/base.html' %}
+{% block title %}Login Admin · LettuGrow{% endblock %}
+{% block content %}
+  <section class="panel form">
+    <h1>Login Admin</h1>
+    {% if configuration_missing %}
+      <p class="muted">Akun admin belum siap. Atur <strong>ADMIN_USERNAME</strong>, <strong>ADMIN_PASSWORD_HASH</strong>, dan <strong>FLASK_SECRET_KEY</strong> pada file <strong>ML/api/.env</strong>, lalu mulai ulang Flask.</p>
+    {% endif %}
+    <form method="post" action="{{ url_for('admin.login', next=request.args.get('next', '')) }}">
+      <input type="hidden" name="csrf_token" value="{{ admin_csrf_token() }}">
+      <label for="username">Nama pengguna</label>
+      <input id="username" name="username" autocomplete="username" required maxlength="100">
+      <label for="password">Kata sandi</label>
+      <input id="password" name="password" type="password" autocomplete="current-password" required maxlength="256">
+      <button type="submit" {% if configuration_missing %}disabled{% endif %}>Masuk</button>
+    </form>
+  </section>
+{% endblock %}

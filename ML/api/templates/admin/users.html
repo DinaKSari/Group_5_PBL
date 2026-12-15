@@ -1,0 +1,10 @@
+{% extends 'admin/base.html' %}
+{% block title %}Pengguna · LettuGrow{% endblock %}
+{% block content %}
+  <h1>Pengguna</h1>
+  <p class="muted">Akun Firebase dikelola di Firebase Console. Halaman ini hanya menampilkan profil yang pernah tersinkron ke aplikasi.</p>
+  <div class="table-wrap"><table><thead><tr><th>ID</th><th>Firebase UID</th><th>Nama</th><th>Email</th><th>Terdaftar</th></tr></thead><tbody>
+  {% for item in records %}<tr><td>{{ item.id }}</td><td>{{ item.uid }}</td><td>{{ item.name or '-' }}</td><td>{{ item.email or '-' }}</td><td>{{ item.created_at.strftime('%Y-%m-%d %H:%M') if item.created_at else '-' }}</td></tr>
+  {% else %}<tr><td colspan="5">Belum ada profil pengguna.</td></tr>{% endfor %}
+  </tbody></table></div>
+{% endblock %}

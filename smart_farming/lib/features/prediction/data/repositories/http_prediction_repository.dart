@@ -14,7 +14,7 @@ import '../../domain/repositories/prediction_repository.dart';
 import '../models/prediction_request_model.dart';
 import '../models/prediction_result_model.dart';
 
-/// Repository prediksi riil melalui REST API Laravel.
+/// Repository prediksi riil melalui REST API Flask.
 ///
 /// Tidak ada fallback ke data palsu: kegagalan backend harus terlihat oleh
 /// pengguna, supaya angka yang muncul di layar selalu hasil model ML sungguhan.
@@ -67,7 +67,7 @@ class HttpPredictionRepository implements PredictionRepository {
       );
     }
 
-    // Laravel membalas 201 (store sukses); Flask lama membalas 200.
+    // Flask membalas 201 ketika prediksi berhasil disimpan.
     if (response.statusCode == 200 || response.statusCode == 201) {
       final data = ApiClient.jsonBody(response);
       if (data == null) {
@@ -103,7 +103,7 @@ class HttpPredictionRepository implements PredictionRepository {
     return (result: null, failure: ServerFailure(_errorMessage(response)));
   }
 
-  /// Laravel mengirim penyebab kegagalan pada `errors` (422) atau `message` (5xx).
+  /// Flask mengirim penyebab kegagalan pada `errors` (422) atau `message` (5xx).
   /// Membuang keduanya membuat error di perangkat tidak bisa ditindaklanjuti.
   String _errorMessage(http.Response response) {
     final data = ApiClient.jsonBody(response);

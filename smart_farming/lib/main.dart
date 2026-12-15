@@ -109,6 +109,13 @@ class _AppState extends ConsumerState<App> with WidgetsBindingObserver {
           ref.invalidate(historyProvider);
           ref.invalidate(monitoringProvider);
           ref.invalidate(currentProfileProvider);
+          ref.invalidate(notificationMailboxProvider);
+          // initialize() hanya mendaftar sekali saat app start; jika user
+          // login setelah itu (instalasi baru), token FCM belum terkirim ke
+          // /api/devices dan push reminder tidak akan pernah sampai.
+          if (uid != null && Session.hasAccount) {
+            unawaited(_registerDeviceAfterLogin());
+          }
         });
       },
       onError: (Object error, StackTrace stackTrace) {
@@ -130,6 +137,25 @@ class _AppState extends ConsumerState<App> with WidgetsBindingObserver {
           .initialize(onNotificationOpened: (route) => appRouter.go(route));
     } catch (error, stackTrace) {
       debugPrint('[App] Inisialisasi notifikasi gagal: $error\n$stackTrace');
+    }
+  }
+
+  Future<void> _registerDeviceAfterLogin() async {
+    try {
+      final repo = ref.read(notificationRepositoryProvider);
+      final tokenResult = await repo.currentOrFreshToken();
+      final token = tokenResult.token;
+      if (token == null) {
+        debugPrint('[App] Register device dilewati: token FCM belum ada.');
+        return;
+      }
+      final result = await repo.registerDevice(token);
+      debugPrint(
+        '[App] Register device pasca-login: registered=${result.registered} '
+        '${result.failure?.message ?? ""}',
+      );
+    } catch (error, stackTrace) {
+      debugPrint('[App] Register device pasca-login gagal: $error\n$stackTrace');
     }
   }
 

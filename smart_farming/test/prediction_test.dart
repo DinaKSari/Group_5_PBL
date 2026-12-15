@@ -93,17 +93,13 @@ void main() {
   });
 
   group('PredictionResultModel', () {
-    test('fromJson berhasil mem-parsing response multi-task (Regresi, Klasifikasi, Klusterisasi)', () {
+    test('fromJson berhasil mem-parsing hasil regresi dan klasifikasi', () {
       final jsonResponse = {
         'days_left': 14,
         'estimated_total_hst': 45,
         'classification': {
           'stage_id': 1,
           'growth_stage': 'Vegetatif (Pembesaran)',
-        },
-        'clustering': {
-          'cluster_id': 0,
-          'profile': {'description': 'Kondisi Pertumbuhan Normal'},
         },
       };
 
@@ -114,8 +110,24 @@ void main() {
       expect(result.estimatedTotalHst, 45);
       expect(result.growthStage, 'Vegetatif (Pembesaran)');
       expect(result.stageId, 1);
-      expect(result.clusterDesc, 'Kondisi Pertumbuhan Normal');
       expect(result.isReady, isFalse);
+    });
+
+    test('tanggal panen server menjadi acuan countdown dinamis', () {
+      final targetDate = DateTime.now().add(const Duration(days: 30));
+      final result = PredictionResultModel.fromJson({
+        'days_left': 30,
+        'harvest_date':
+            '${targetDate.year.toString().padLeft(4, '0')}-'
+            '${targetDate.month.toString().padLeft(2, '0')}-'
+            '${targetDate.day.toString().padLeft(2, '0')}',
+      }, DateTime.now());
+
+      expect(
+        result.harvestDate,
+        DateTime(targetDate.year, targetDate.month, targetDate.day),
+      );
+      expect(result.daysLeft, 30);
     });
 
     test('response tanpa days_left ditolak agar tidak dianggap siap panen', () {

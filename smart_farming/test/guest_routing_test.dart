@@ -13,6 +13,7 @@ void main() {
         expect(redirectLocationFor(AppRoutes.home), isNull);
         expect(redirectLocationFor(AppRoutes.prediksi), isNull);
         expect(redirectLocationFor(AppRoutes.riwayat), isNull);
+        expect(redirectLocationFor(AppRoutes.notifications), isNull);
         expect(redirectLocationFor(AppRoutes.sensor), AppRoutes.splash);
       },
     );
@@ -24,6 +25,7 @@ void main() {
           AppRoutes.home,
           AppRoutes.prediksi,
           AppRoutes.riwayat,
+          AppRoutes.notifications,
           AppRoutes.sensor,
         ]) {
           expect(

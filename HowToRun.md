@@ -1,92 +1,257 @@
-# Cara Menjalankan Demo LettuGrow
+# Cara Menjalankan Project LettuGrow (Lengkap, Step by Step)
 
->Panduan ini untuk laptop Windows yang sama dengan yang dipakai menyiapkan demo. Tidak perlu melatih ulang model atau memasukkan token/rahasia apa pun.
+Flutter tetap menjadi aplikasi Android, sementara **seluruh backend berjalan di satu Flask API** pada port 8000. Flask menangani autentikasi Firebase, CRUD MySQL, inferensi ML, dan dashboard admin. Laravel tidak diperlukan.
 
-## Persiapan sekali saja
+```
+[Aplikasi Flutter]  ──HTTP──>  [Flask API :8000]  ──>  [MySQL :3306 (Laragon)]
+                                     │
+                                     ├──> [Firebase Admin SDK]  (login/verifikasi token)
+                                     └──> [Model ML]            (ML/api/artifacts/)
+```
 
-Konfigurasi lokal, akun Firebase, model, dan dependensi sudah disiapkan di laptop ini. Cukup ikuti langkah; jangan mengedit konfigurasi atau menyalin file rahasia.
+## Daftar Isi
 
-Jika memakai laptop atau salinan proyek yang berbeda, skrip akan berhenti pada prasyarat yang belum ada. Minta pemilik proyek menyiapkan PHP 8.4, Composer, Python virtual environment, akses MySQL, dan kredensial Firebase secara lokal. Jangan mengirim file kredensial atau rahasia melalui chat.
+1. [Prasyarat](#1-prasyarat)
+2. [Setup pertama kali](#2-setup-pertama-kali)
+3. [Menjalankan manual (tanpa skrip)](#3-menjalankan-manual-tanpa-skrip)
+4. [Alternatif sekali jalan: start_demo.ps1](#4-alternatif-sekali-jalan-start_demops1)
+5. [Menjalankan dengan tunnel publik (ngrok)](#5-menjalankan-dengan-tunnel-publik-ngrok)
+6. [Dashboard admin](#6-dashboard-admin)
+7. [Verifikasi backend hidup](#7-verifikasi-backend-hidup)
+8. [Pemecahan masalah](#8-pemecahan-masalah)
 
-## LANGKAH
+---
 
-### 1. Nyalakan MySQL di Laragon
+## 1. Prasyarat
 
-1. Buka **Laragon**.
-2. Klik **Start All**.
-3. Pastikan MySQL menunjukkan status berjalan.
+Pastikan semua tool berikut sudah terpasang di laptop:
 
-Database demo sudah disiapkan. Jangan hapus database `smart_farming`.
+| Tool | Cara cek | Catatan |
+|---|---|---|
+| Laragon (MySQL) | `laragon` terbuka, port 3306 hidup | Default user `root`, password kosong |
+| Python 3.10+ | `python --version` | Pakai `py` launcher di Windows |
+| Flutter SDK | `flutter --version` | Harus ada di PATH |
+| Android SDK + adb | `adb version` | Instala lewat Android Studio (Platform-Tools) |
+| ngrok (opsional) | `ngrok version` | Hanya perlu untuk akses publik/HP via WiFi |
+| Emulator atau HP Android | `adb devices` | HP wajib aktifkan USB debugging |
 
-### 2. Buka emulator Android
+Database `smart_farming` harus sudah ada di MySQL. Struktur tabel bisa dilihat di `ML/api/migrations/`.
 
-1. Buka **Android Studio**.
-2. Buka **Device Manager**.
-3. Tekan tombol ▶ pada emulator Android yang biasa dipakai dan tunggu sampai layar Android terbuka.
+---
 
-Ponsel Android yang tersambung dengan USB debugging juga bisa dipakai. Emulator adalah pilihan paling sederhana.
+## 2. Setup pertama kali
 
-### 3. Jalankan demo
+Jalankan dari **root repository**. Cukup sekali, lewati kalau sudah pernah.
 
-Di VS Code, buka folder proyek utama. Pilih **Terminal → New Terminal**. Pastikan terminal berada di folder proyek utama, lalu tempel perintah ini:
+### 2.1 Buat virtual environment dan pasang dependency
+
+```powershell
+py -m venv ML/api/.venv
+.\ML\api\.venv\Scripts\Activate.ps1
+python -m pip install -r ML/api/requirements.txt
+```
+
+### 2.2 Konfigurasi environment
+
+```powershell
+Copy-Item ML\api\.env.example ML\api\.env
+notepad ML\api\.env
+```
+
+Isi key penting di `ML/api/.env`:
+
+| Key | Contoh isi | Fungsi |
+|---|---|---|
+| `DB_HOST` / `DB_PORT` | `127.0.0.1` / `3306` | Koneksi MySQL |
+| `DB_DATABASE` | `smart_farming` | Nama database |
+| `DB_USERNAME` / `DB_PASSWORD` | `root` / (kosong) | Kredensial MySQL |
+| `FIREBASE_CREDENTIALS` | `firebase-service-account.json` | Path service-account Firebase |
+| `FIREBASE_PROJECT_ID` | `lettgrow` | ID proyek Firebase |
+| `FLASK_SECRET_KEY` | hasil `secrets.token_hex(32)` | Session admin panel |
+
+### 2.3 Service-account Firebase
+
+Simpan file JSON service-account dari Firebase Console di `ML/api/firebase-service-account.json` (atau atur path lain via `FIREBASE_CREDENTIALS`). **Jangan commit atau kirim file ini ke siapa pun.**
+
+### 2.4 Artefak model ML
+
+Pastikan file berikut ada (sudah tersedia di repo, tidak perlu training ulang):
+
+- `ML/api/artifacts/model.joblib` (regresi)
+- `ML/api/artifacts/classifier.joblib` (klasifikasi)
+- `ML/api/artifacts/features.json`
+
+### 2.5 Buat akun dashboard admin
+
+```powershell
+.\ML\api\.venv\Scripts\python.exe .\ML\api\setup_admin.py
+```
+
+Perintah meminta username & password secara interaktif (password tidak ditampilkan), lalu menyimpan hash-nya ke `.env`.
+
+---
+
+## 3. Menjalankan manual (tanpa skrip)
+
+Butuh **dua terminal**. Buka dari root repository.
+
+### 3.0 Pastikan MySQL hidup
+
+Buka Laragon → **Start All**, atau cek port:
+
+```powershell
+Test-NetConnection 127.0.0.1 -Port 3306
+```
+
+### 3.1 Terminal 1 — Backend Flask (port 8000)
+
+```powershell
+.\ML\api\.venv\Scripts\Activate.ps1
+python .\ML\api\app.py
+```
+
+Biarkan terminal ini tetap terbuka. Cek di browser: <http://127.0.0.1:8000/api/health>
+
+### 3.2 Terminal 2 — Aplikasi Flutter
+
+Pilih salah satu sesuai target perangkat:
+
+**A. Emulator Android / HP via USB (paling umum)**
+
+```powershell
+# beri akses emulator/perangkat USB ke port 8000 laptop
+adb reverse tcp:8000 tcp:8000
+
+cd .\smart_farming
+flutter pub get
+flutter run --dart-define=API_BASE_URL=http://127.0.0.1:8000/api
+```
+
+**B. HP fisik via WiFi (tanpa USB)**
+
+Cari IP laptop (`ipconfig`, contoh `192.168.1.10`), pastikan HP dan laptop satu jaringan:
+
+```powershell
+cd .\smart_farming
+flutter run --dart-define=API_BASE_URL=http://IP-LAPTOP:8000/api
+```
+
+Tambahkan rule firewall bila perlu:
+
+```powershell
+New-NetFirewallRule -DisplayName "Flask 8000" -Direction Inbound -LocalPort 8000 -Protocol TCP -Action Allow
+```
+
+**C. HP via tunnel publik (ngrok)**
+
+Ikuti [bagian 5](#5-menjalankan-dengan-tunnel-publik-ngrok) dulu untuk mendapatkan URL, lalu:
+
+```powershell
+cd .\smart_farming
+flutter run --dart-define=API_BASE_URL=https://xxxx.ngrok-free.dev/api
+```
+
+> `API_BASE_URL` tertanam saat build. Kalau URL berubah, wajib rebuild (jalankan ulang `flutter run`).
+
+### 3.3 Alur demo di aplikasi
+
+1. Masuk dengan akun Firebase. Mode tamu hanya untuk melihat, tidak menyimpan data.
+2. Buka **Prediksi**, isi lokasi dan parameter tanaman, kirim prediksi.
+3. Buka **Riwayat** / **Monitoring** untuk melihat data yang tersimpan di MySQL.
+
+---
+
+## 4. Alternatif sekali jalan: start_demo.ps1
+
+Menggantikan seluruh langkah 3 (cek prasyarat → Flask otomatis → adb reverse → flutter run) dengan satu perintah dari root repository:
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\start_demo.ps1
 ```
 
-Biarkan terminal terbuka. Skrip akan:
+Opsional, tentukan perangkat tertentu:
 
-- memastikan MySQL, PHP, kredensial lokal, dependensi, dan model tersedia;
-- menjalankan migrasi database yang belum diterapkan;
-- membuka jendela Flask dan Laravel;
-- menyambungkan emulator ke backend melalui USB/ADB;
-- memasang dan menjalankan aplikasi Flutter.
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\start_demo.ps1 -Device EQFUD64HBIZDQKTW
+```
 
-**Jangan klik Run lagi di Android Studio** saat skrip ini sedang menjalankan aplikasi. Gunakan jendela emulator yang sudah terbuka.
+Yang dilakukan skrip:
 
-### 4. Masuk dan lakukan prediksi
+1. Memvalidasi `.env`, venv, artefak ML, service-account Firebase, MySQL (3306), dan port 8000 masih kosong.
+2. Menyalakan Flask di port 8000 (proses terpisah), menunggu hingga `/api/health` siap.
+3. Menjalankan `adb reverse tcp:8000 tcp:8000` ke perangkat pertama yang terhubung (atau `-Device`).
+4. `flutter pub get` lalu `flutter run --dart-define=API_BASE_URL=http://127.0.0.1:8000/api`.
 
-1. Masuk dengan akun Firebase yang sudah terdaftar. Jika belum punya akun, pilih **Daftar Sekarang**. Jangan pilih mode tamu untuk menyimpan prediksi.
-2. Buka tab **Prediksi** atau tekan **Mulai Prediksi Baru**.
-3. Isi nama lokasi kebun. Parameter contoh yang bisa dipakai:
+Catatan:
 
-	| Parameter | Nilai contoh |
-	| --- | ---: |
-	| Umur selada | 20 hari |
-	| Suhu | 23 °C |
-	| Kelembapan | 78% |
-	| TDS | 720 ppm |
-	| pH | 6.0 |
+- Biarkan terminal tetap terbuka; tekan `q` untuk keluar dari Flutter.
+- Skrip memakai `127.0.0.1` (mode USB/emulator), bukan ngrok. Untuk mode ngrok, jalankan manual lewat [bagian 3.2 C](#c-hp-via-tunnel-publik-ngrok).
+- Flask diluncurkan sebagai proses tersembunyi. Kalau perlu mematikan: `deploy\start_tunnel.ps1 -Stop`, atau tutup via Task Manager / `Get-Process python | Stop-Process`.
 
-4. Tekan **Prediksi Waktu Panen**. Hasil muncul di layar, termasuk estimasi hari panen, fase tanaman, dan profil clustering.
+---
 
-Contoh nilai di atas sebelumnya menghasilkan estimasi **25 hari lagi**. Hasil dapat berbeda jika nilai input atau data model berubah.
+## 5. Menjalankan dengan tunnel publik (ngrok)
 
-## Pemeriksaan jika belum jalan
+Untuk akses dari HP via WiFi mana pun (di luar jaringan laptop) atau demo jarak jauh. Dari folder `deploy`:
 
-Saat kedua jendela backend sudah terbuka, alamat berikut bisa dibuka di browser laptop:
+```powershell
+cd .\deploy
 
-- Flask: [http://127.0.0.1:5000/health](http://127.0.0.1:5000/health) — status seharusnya `ok` dan semua model `true`.
-- Laravel: [http://127.0.0.1:8000/up](http://127.0.0.1:8000/up) — seharusnya menampilkan `OK`.
+.\start_tunnel.ps1              # nyalakan MySQL (bila mati) + Flask + ngrok
+.\start_tunnel.ps1 -Status      # cek status port & URL publik saat ini
+.\start_tunnel.ps1 -NoNgrok     # Flask saja, tanpa tunnel
+.\start_tunnel.ps1 -Stop        # hentikan Flask + ngrok (MySQL tetap hidup)
+.\start_tunnel.ps1 -Stop -MySql # hentikan semuanya termasuk MySQL
+.\start_tunnel.ps1 -TakeOver    # paksa tutup proses lain yang memakai port 8000
+```
 
-| Gejala | Yang perlu dilakukan |
-| --- | --- |
-| Skrip mengatakan MySQL belum aktif | Buka Laragon, klik **Start All**, lalu jalankan skrip kembali. |
-| Skrip mengatakan emulator/perangkat belum terhubung | Pastikan emulator sudah menyala di Android Studio. Jika memakai ponsel, sambungkan USB dan aktifkan USB debugging. |
-| Port 5000 atau 8000 sudah dipakai | Tutup jendela Flask/Laravel dari percobaan sebelumnya. Jangan menjalankan skrip dua kali bersamaan. |
-| Flask health bukan `ok` | Periksa jendela **Flask ML**. Jangan tutup jendela itu saat demo berlangsung. |
-| Prediksi gagal atau menampilkan 503 | Pastikan jendela **Flask ML** dan **Laravel API** masih terbuka. Hentikan keduanya, lalu jalankan ulang skrip utama. |
-| Aplikasi kembali meminta masuk | Masuk kembali dengan akun Firebase. Sesi yang dipulihkan semestinya langsung membuka beranda; bila berulang, pastikan kedua backend berjalan dan jangan gunakan mode tamu. |
+Saat berhasil, skrip mencetak **API publik** (contoh `https://xxxx.ngrok-free.dev/api`) dan menyimpannya ke `deploy/last-url.txt`. Log dan PID ada di `deploy/logs/`.
 
-## Mengakhiri demo
+Syarat: `ngrok.exe` ketemu di PATH / `C:\laragon\bin\ngrok\`, authtoken sudah diatur, atau path-nya ditunjuk di `deploy/tunnel.config.json`.
 
-1. Di terminal yang menjalankan Flutter, tekan **q**.
-2. Tutup jendela **Flask ML** dan **Laravel API**.
-3. MySQL boleh dibiarkan aktif di Laragon jika masih dipakai.
+Kemudian build Flutter dengan URL itu (langkah 3.2 C), atau isi `api_base_url` di Firebase Remote Config bila aplikasi membacanya.
 
-## Catatan penting
+Autostart Windows (opsional):
 
-- Jalankan dari laptop ini karena kredensial Firebase dan rahasia layanan disimpan secara lokal, bukan di Git. **Jangan mengirim atau menyalin isi file kredensial maupun rahasia ke chat.**
-- Skrip menggunakan artefak model yang sudah tersedia. Tidak perlu menjalankan proses training sebelum demo.
-- Pada penggunaan emulator/USB, tidak perlu mengubah alamat IP laptop. ADB menghubungkan aplikasi ke backend lokal.
-- Skrip peluncur demo: [start_demo.ps1](start_demo.ps1).
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File deploy\windows-autostart\install-autostart.ps1
+Start-ScheduledTask -TaskName 'LettuGrow Tunnel'
+```
+
+---
+
+## 6. Dashboard admin
+
+Saat Flask berjalan, buka <http://127.0.0.1:8000/admin> dan masuk memakai akun dari langkah 2.5.
+
+Fitur: ringkasan, daftar prediksi (edit → menjalankan ulang ML, hapus), data sensor (edit/hapus), pengguna Firebase dan log aktivitas (hanya-baca).
+
+---
+
+## 7. Verifikasi backend hidup
+
+```powershell
+curl.exe http://127.0.0.1:8000/api/health
+```
+
+Respons sehat:
+
+```json
+{"backend":"flask","database":"ok","firebase_project":"lettgrow","models_loaded":{"classification":true,"regression":true},"status":"ok"}
+```
+
+---
+
+## 8. Pemecahan masalah
+
+| Gejala | Penyebab & solusi |
+|---|---|
+| MySQL belum aktif | Buka Laragon → **Start All**, jalankan ulang |
+| Port 8000 sudah dipakai | `Get-NetTCPConnection -LocalPort 8000 -State Listen` lalu tutup prosesnya, atau `start_tunnel.ps1 -TakeOver` |
+| Login/API balas **503** | Periksa `FIREBASE_CREDENTIALS`, `FIREBASE_PROJECT_ID`, dan konfigurasi MySQL di `ML/api/.env` |
+| Model tidak ditemukan | Pastikan file di `ML/api/artifacts/` ada; lihat `ML/README.md` untuk training ulang |
+| Perangkat tidak terdeteksi | `adb devices` — authorize dialog "Izinkan debugging USB?" di HP, pastikan mode File Transfer, cabut-pasang kabel |
+| `adb reverse` gagal | Emulator belum menyala / USB debugging belum aktif |
+| App tak bisa koneksi via ngrok | Pastikan URL masih sama (`deploy/last-url.txt`); ngrok gratis mengganti URL tiap restart tunnel — **rebuild Flutter** dengan URL baru |
+| Admin tidak bisa login | Jalankan ulang `setup_admin.py`; cek `FLASK_SECRET_KEY` terisi |
+| Flutter build lama/error | `flutter clean` lalu `flutter pub get` di folder `smart_farming` |

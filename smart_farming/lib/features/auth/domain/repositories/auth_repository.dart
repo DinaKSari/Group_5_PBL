@@ -19,7 +19,10 @@ abstract class AuthRepository {
 
   Future<({bool updated, Failure? failure})> updateDisplayName(String name);
 
-  Future<({bool updated, Failure? failure})> updatePassword(String newPassword);
+  Future<({bool updated, Failure? failure})> updatePassword({
+    required String currentPassword,
+    required String newPassword,
+  });
 
   String? get currentUserId;
 }

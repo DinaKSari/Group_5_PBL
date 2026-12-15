@@ -6,7 +6,7 @@ import '../../../prediction/domain/entities/parameter_spec.dart';
 ///
 /// Nilainya disimpan TERLEBIH DAHULU sebagai peta `key -> nilai` memakai kunci
 /// [kGrowthParameters], sehingga halaman entri dan validasi memakai satu sumber
-/// angka yang sama dengan `SensorController::store()` di Laravel.
+/// angka yang sama dengan validasi endpoint Flask.
 class SensorEntry {
   const SensorEntry(this.values, {this.lokasi});
 

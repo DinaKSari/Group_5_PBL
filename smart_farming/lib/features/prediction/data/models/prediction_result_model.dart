@@ -1,6 +1,6 @@
 import '../../domain/entities/prediction_result.dart';
 
-/// Representasi response JSON endpoint /predict (baik dari Flask langsung maupun via Laravel).
+/// Representasi response JSON dari endpoint Flask POST /api/predict.
 class PredictionResultModel {
   static PredictionResult fromJson(
     Map<String, dynamic> json,
@@ -20,19 +20,12 @@ class PredictionResultModel {
     final stage = cls?['growth_stage']?.toString() ?? 'Vegetatif (Pembesaran)';
     final stageId = (cls?['stage_id'] as num?)?.toInt() ?? 1;
 
-    final cluster = _asJsonMap(json['clustering']);
-    final clusterId = (cluster?['cluster_id'] as num?)?.toInt();
-    final profile = _asJsonMap(cluster?['profile']);
-    final clusterDesc =
-        profile?['description']?.toString() ?? 'Kondisi Pertumbuhan Normal';
-
     return PredictionResult(
       daysLeft: days,
       inputDate: inputDate,
+      harvestDate: DateTime.tryParse(json['harvest_date']?.toString() ?? ''),
       growthStage: stage,
       stageId: stageId,
-      clusterDesc: clusterDesc,
-      clusterId: clusterId,
       estimatedTotalHst: totalHst,
     );
   }

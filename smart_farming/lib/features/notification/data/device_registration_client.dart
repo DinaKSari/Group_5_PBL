@@ -7,7 +7,7 @@ import '../../../../core/failures.dart';
 import '../../../../core/session.dart';
 import '../domain/usecases/notification_route_resolver.dart';
 
-/// Mengirimkan FCM token ke backend Laravel (POST /api/devices).
+/// Mengirimkan FCM token ke Flask backend (POST /api/devices).
 class DeviceRegistrationClient {
   DeviceRegistrationClient({http.Client? client}) : _api = ApiClient(client: client);
 

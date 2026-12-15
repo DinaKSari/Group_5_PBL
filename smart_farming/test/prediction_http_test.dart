@@ -42,16 +42,14 @@ const _request = PredictionRequest(
   ph: 6.5,
 );
 
-/// Respons Laravel yang sudah digabung dengan payload mentah Flask.
+/// Respons Flask yang digabung dengan hasil simpan prediksi.
 const _successBody = '''
 {
   "days_left": 15,
   "estimated_total_hst": 45,
-  "harvest_date": "2026-11-27",
   "ready": false,
   "current_umur_hst": 30,
   "classification": {"growth_stage": "Vegetatif (Pembesaran)", "stage_id": 1},
-  "clustering": {"cluster_id": 0, "profile": {"avg_suhu": 31.1, "count": 1295}},
   "features_used": {"umur_hst": 30, "suhu": 27.5, "kelembapan": 70, "tds": 800, "ph": 6.5},
   "id": 17,
   "lokasi": "Kebun"
@@ -60,7 +58,7 @@ const _successBody = '''
 
 void main() {
   group('HttpPredictionRepository kontrak kegagalan', () {
-    test('503 memakai pesan Laravel, bukan sekadar nomor status', () async {
+    test('503 memakai pesan backend, bukan sekadar nomor status', () async {
       final repo = HttpPredictionRepository(
         client: _StubClient(
           503,
@@ -129,20 +127,17 @@ void main() {
       },
     );
 
-    test(
-      '201 dengan payload multi-task terparse menjadi hasil prediksi',
-      () async {
-        final repo = HttpPredictionRepository(
-          client: _StubClient(201, _successBody),
-        );
+    test('201 dengan payload regresi dan klasifikasi terparse menjadi hasil prediksi', () async {
+      final repo = HttpPredictionRepository(
+        client: _StubClient(201, _successBody),
+      );
 
-        final outcome = await repo.predict(_request);
+      final outcome = await repo.predict(_request);
 
-        expect(outcome.failure, isNull);
-        expect(outcome.result, isNotNull);
-        expect(outcome.result!.daysLeft, 15);
-      },
-    );
+      expect(outcome.failure, isNull);
+      expect(outcome.result, isNotNull);
+      expect(outcome.result!.daysLeft, 15);
+    });
 
     test(
       'tanggal hasil memakai tanggal input form, bukan waktu response',

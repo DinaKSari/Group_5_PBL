@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -77,13 +79,36 @@ class HomePage extends ConsumerStatefulWidget {
 }
 
 class _HomePageState extends ConsumerState<HomePage> {
+  Timer? _countdownTimer;
+
   @override
   void initState() {
     super.initState();
+    _scheduleCountdownRefresh();
     // Minta izin notifikasi setelah pengguna masuk ke halaman utama (bukan di splash)
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref.read(notificationRepositoryProvider).requestPermissionAndSubscribe();
     });
+  }
+
+  void _scheduleCountdownRefresh() {
+    _countdownTimer?.cancel();
+    final now = DateTime.now();
+    final nextDay = DateTime(now.year, now.month, now.day + 1);
+    _countdownTimer = Timer(
+      nextDay.difference(now) + const Duration(milliseconds: 100),
+      () {
+        if (!mounted) return;
+        setState(() {});
+        _scheduleCountdownRefresh();
+      },
+    );
+  }
+
+  @override
+  void dispose() {
+    _countdownTimer?.cancel();
+    super.dispose();
   }
 
   Future<void> _refresh() async {
@@ -348,21 +373,36 @@ class HeaderTile extends ConsumerWidget {
               ],
             ),
           ),
-          IconButton(
-            onPressed: () {}, // Dikosongkan sementara untuk pembetulan lonceng berikutnya
-            tooltip: 'Notifikasi',
-            style: IconButton.styleFrom(
-              backgroundColor: Colors.white,
-              foregroundColor: AppColors.primary,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-            ),
-            icon: const Icon(
-              Icons.notifications_outlined,
-              color: AppColors.primary,
-              size: 22,
-            ),
+          Builder(
+            builder: (context) {
+              final notifications = ref.watch(notificationMailboxProvider);
+              final unreadCount = notifications.maybeWhen(
+                data: (entries) =>
+                    entries.where((entry) => !entry.isRead).length,
+                orElse: () => 0,
+              );
+
+              return IconButton(
+                onPressed: () => context.push(AppRoutes.notifications),
+                tooltip: 'Notifikasi',
+                style: IconButton.styleFrom(
+                  backgroundColor: Colors.white,
+                  foregroundColor: AppColors.primary,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+                icon: Badge(
+                  isLabelVisible: unreadCount > 0,
+                  label: Text(unreadCount > 99 ? '99+' : '$unreadCount'),
+                  child: const Icon(
+                    Icons.notifications_outlined,
+                    color: AppColors.primary,
+                    size: 22,
+                  ),
+                ),
+              );
+            },
           ),
         ],
       ),
@@ -415,11 +455,11 @@ class BatchTile extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 8),
-                const Text(
-                  'Hari Lagi',
+                Text(
+                  daysLeft == 0 ? 'Siap Panen' : 'Hari Lagi',
                   style: TextStyle(
                     color: AppColors.accent,
-                    fontSize: 18,
+                    fontSize: daysLeft == 0 ? 15 : 18,
                     fontWeight: FontWeight.w600,
                   ),
                 ),

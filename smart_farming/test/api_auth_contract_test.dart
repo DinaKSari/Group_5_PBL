@@ -14,7 +14,11 @@ import 'package:smart_farming/features/prediction/domain/entities/prediction_req
 
 /// Mencatat request yang lewat dan membalas status/body tetap.
 class _RecordingClient extends http.BaseClient {
-  _RecordingClient(this.status, this.body, {this.contentType = 'application/json'});
+  _RecordingClient(
+    this.status,
+    this.body, {
+    this.contentType = 'application/json',
+  });
 
   final int status;
   final String body;
@@ -29,6 +33,24 @@ class _RecordingClient extends http.BaseClient {
       Stream.value(utf8.encode(body)),
       status,
       headers: {'content-type': contentType},
+    );
+  }
+}
+
+class _SequenceClient extends http.BaseClient {
+  _SequenceClient(this.responses);
+
+  final List<(int, String)> responses;
+  final List<http.BaseRequest> requests = [];
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    requests.add(request);
+    final (status, body) = responses.removeAt(0);
+    return http.StreamedResponse(
+      Stream.value(utf8.encode(body)),
+      status,
+      headers: {'content-type': 'application/json'},
     );
   }
 }
@@ -73,23 +95,52 @@ void main() {
       expect(response.statusCode, 401);
     });
 
-    test('401 membersihkan sesi dan menaikkan notifier', () async {
-      Session.uid = 'uid-1';
-      final bumpedBefore = sessionExpiredNotifier.value;
-      final api = ApiClient(
-        client: _RecordingClient(401, '{}'),
-        idToken: () async => 'kadaluarsa',
-      );
+    test(
+      '401 tetap mempertahankan sesi lokal dan menaikkan notifier',
+      () async {
+        Session.uid = 'uid-1';
+        final bumpedBefore = sessionExpiredNotifier.value;
+        final api = ApiClient(
+          client: _RecordingClient(401, '{}'),
+          idToken: () async => 'kadaluarsa',
+          forceRefreshIdToken: () async => null,
+        );
 
-      await api.get('/predictions');
+        await api.get('/predictions');
 
-      expect(Session.uid, isNull);
-      expect(sessionExpiredNotifier.value, greaterThan(bumpedBefore));
-    });
+        expect(Session.uid, 'uid-1');
+        expect(sessionExpiredNotifier.value, greaterThan(bumpedBefore));
+      },
+    );
+
+    test(
+      '401 mencoba ulang request dengan Firebase ID token yang diperbarui',
+      () async {
+        final stub = _SequenceClient([
+          (401, '{"message":"Token expired"}'),
+          (200, '{"data":[]}'),
+        ]);
+        final api = ApiClient(
+          client: stub,
+          idToken: () async => 'old-token',
+          forceRefreshIdToken: () async => 'fresh-token',
+        );
+
+        final response = await api.get('/predictions');
+
+        expect(response.statusCode, 200);
+        expect(stub.requests, hasLength(2));
+        expect(stub.requests[0].headers['Authorization'], 'Bearer old-token');
+        expect(stub.requests[1].headers['Authorization'], 'Bearer fresh-token');
+      },
+    );
 
     test('jsonBody menolak HTML (halaman ngrok saat backend mati)', () {
-      final html = http.Response('<html>502 Bad Gateway</html>', 502,
-          headers: {'content-type': 'text/html'});
+      final html = http.Response(
+        '<html>502 Bad Gateway</html>',
+        502,
+        headers: {'content-type': 'text/html'},
+      );
       expect(ApiClient.jsonBody(html), isNull);
     });
   });
@@ -110,7 +161,8 @@ void main() {
       Session.isGuest = true;
       final stub = _RecordingClient(201, '{"days_left":25}');
 
-      final outcome = await HttpPredictionRepository(client: stub).predict(_predictPayload);
+      final outcome = await HttpPredictionRepository(client: stub)
+          .predict(_predictPayload);
 
       expect(stub.requests, isEmpty);
       expect(outcome.result, isNull);
@@ -130,15 +182,18 @@ void main() {
   });
 
   group('HttpHistoryRepository kontrak kegagalan', () {
-    test('server mati dilaporkan sebagai kegagalan, bukan daftar kosong diam-diam', () async {
-      Session.uid = 'uid-1';
+    test(
+      'server mati dilaporkan sebagai kegagalan, bukan daftar kosong diam-diam',
+      () async {
+        Session.uid = 'uid-1';
 
-      final outcome = await HttpHistoryRepository(
-        client: _ThrowingClient(const SocketException('refused')),
-      ).getHistory();
+        final outcome = await HttpHistoryRepository(
+          client: _ThrowingClient(const SocketException('refused')),
+        ).getHistory();
 
-      expect(outcome.failure, isA<NetworkFailure>());
-    });
+        expect(outcome.failure, isA<NetworkFailure>());
+      },
+    );
 
     test('respons HTML (bukan JSON) menjadi ServerFailure', () async {
       Session.uid = 'uid-1';
@@ -157,5 +212,6 @@ class _ThrowingClient extends http.BaseClient {
   final Object error;
 
   @override
-  Future<http.StreamedResponse> send(http.BaseRequest request) async => throw error;
+  Future<http.StreamedResponse> send(http.BaseRequest request) async =>
+      throw error;
 }

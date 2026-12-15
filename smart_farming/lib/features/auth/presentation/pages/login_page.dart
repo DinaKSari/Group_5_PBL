@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+
 import '../../../../routes.dart';
 import '../../../../core/app_colors.dart';
+import '../../../home/presentation/providers/home_providers.dart';
 import '../providers/auth_providers.dart';
 
 class LoginPage extends ConsumerStatefulWidget {
@@ -32,7 +34,9 @@ class _LoginPageState extends ConsumerState<LoginPage> {
 
     setState(() => _isLoading = true);
 
-    final outcome = await ref.read(authRepositoryProvider).signIn(
+    final outcome = await ref
+        .read(authRepositoryProvider)
+        .signIn(
           email: _emailController.text,
           password: _passwordController.text,
         );
@@ -44,7 +48,9 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     if (!outcome.signedIn || failure != null) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Login gagal: ${failure?.message ?? 'akun tidak dikenali'}'),
+          content: Text(
+            'Login gagal: ${failure?.message ?? 'akun tidak dikenali'}',
+          ),
           backgroundColor: Colors.red.shade700,
           behavior: SnackBarBehavior.floating,
         ),
@@ -52,13 +58,20 @@ class _LoginPageState extends ConsumerState<LoginPage> {
       return;
     }
 
+    // Drop any cached dashboard response from the previous authenticated session.
+    ref.invalidate(monitoringProvider);
+
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: const Row(
           children: [
             Text('🥬', style: TextStyle(fontSize: 18)),
             SizedBox(width: 10),
-            Expanded(child: Text('Selamat Datang, Petani Selada! Mari pantau panenmu.')),
+            Expanded(
+              child: Text(
+                'Selamat Datang, Petani Selada! Mari pantau panenmu.',
+              ),
+            ),
           ],
         ),
         backgroundColor: AppColors.primary,
@@ -80,7 +93,10 @@ class _LoginPageState extends ConsumerState<LoginPage> {
           children: [
             Icon(Icons.help_outline_rounded, color: AppColors.primary),
             SizedBox(width: 8),
-            Text('Lupa Kata Sandi?', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+            Text(
+              'Lupa Kata Sandi?',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            ),
           ],
         ),
         content: Column(
@@ -108,20 +124,28 @@ class _LoginPageState extends ConsumerState<LoginPage> {
               final messenger = ScaffoldMessenger.of(context);
               final repo = ref.read(authRepositoryProvider);
               Navigator.pop(ctx);
-              final outcome = await repo.sendPasswordReset(emailController.text);
+              final outcome = await repo.sendPasswordReset(
+                emailController.text,
+              );
               messenger.showSnackBar(
                 SnackBar(
-                  content: Text(outcome.sent
-                      ? 'Cek email ${emailController.text} untuk tautan reset.'
-                      : 'Gagal mengirim reset: ${outcome.failure?.message ?? 'tidak diketahui'}'),
-                  backgroundColor: outcome.sent ? AppColors.primary : Colors.red.shade700,
+                  content: Text(
+                    outcome.sent
+                        ? 'Cek email ${emailController.text} untuk tautan reset.'
+                        : 'Gagal mengirim reset: ${outcome.failure?.message ?? 'tidak diketahui'}',
+                  ),
+                  backgroundColor: outcome.sent
+                      ? AppColors.primary
+                      : Colors.red.shade700,
                   behavior: SnackBarBehavior.floating,
                 ),
               );
             },
             style: FilledButton.styleFrom(
               backgroundColor: AppColors.darkBtn,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(20),
+              ),
             ),
             child: const Text('Kirim Tautan Reset'),
           ),
@@ -143,7 +167,11 @@ class _LoginPageState extends ConsumerState<LoginPage> {
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, color: AppColors.text, size: 20),
+          icon: const Icon(
+            Icons.arrow_back_ios_new_rounded,
+            color: AppColors.text,
+            size: 20,
+          ),
           onPressed: () => context.go(AppRoute.splash),
         ),
       ),
@@ -162,7 +190,10 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                     height: 80,
                     decoration: BoxDecoration(
                       gradient: const LinearGradient(
-                        colors: [AppColors.sunGradientStart, AppColors.sunGradientEnd],
+                        colors: [
+                          AppColors.sunGradientStart,
+                          AppColors.sunGradientEnd,
+                        ],
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,
                       ),
@@ -229,18 +260,29 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                               keyboardType: TextInputType.emailAddress,
                               textInputAction: TextInputAction.next,
                               validator: (val) {
-                                if (val == null || val.trim().isEmpty) return 'Email tidak boleh kosong';
-                                if (!val.contains('@')) return 'Format email tidak valid';
+                                if (val == null || val.trim().isEmpty) {
+                                  return 'Email tidak boleh kosong';
+                                }
+                                if (!val.contains('@')) {
+                                  return 'Format email tidak valid';
+                                }
                                 return null;
                               },
                               decoration: InputDecoration(
                                 labelText: 'Email Petani',
                                 hintText: 'petani@smartfarming.id',
-                                prefixIcon: const Icon(Icons.alternate_email_rounded, color: AppColors.accent, size: 20),
+                                prefixIcon: const Icon(
+                                  Icons.alternate_email_rounded,
+                                  color: AppColors.accent,
+                                  size: 20,
+                                ),
                                 border: border,
                                 enabledBorder: border,
                                 focusedBorder: border.copyWith(
-                                  borderSide: const BorderSide(color: AppColors.accent, width: 1.8),
+                                  borderSide: const BorderSide(
+                                    color: AppColors.accent,
+                                    width: 1.8,
+                                  ),
                                 ),
                                 filled: true,
                                 fillColor: const Color(0xFFFAFBFA),
@@ -255,25 +297,40 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                               textInputAction: TextInputAction.done,
                               onFieldSubmitted: (_) => _handleLogin(),
                               validator: (val) {
-                                if (val == null || val.isEmpty) return 'Kata sandi tidak boleh kosong';
-                                if (val.length < 6) return 'Minimal 6 karakter';
+                                if (val == null || val.isEmpty) {
+                                  return 'Kata sandi tidak boleh kosong';
+                                }
+                                if (val.length < 6) {
+                                  return 'Minimal 6 karakter';
+                                }
                                 return null;
                               },
                               decoration: InputDecoration(
                                 labelText: 'Kata Sandi',
-                                prefixIcon: const Icon(Icons.lock_outline_rounded, color: AppColors.accent, size: 20),
+                                prefixIcon: const Icon(
+                                  Icons.lock_outline_rounded,
+                                  color: AppColors.accent,
+                                  size: 20,
+                                ),
                                 suffixIcon: IconButton(
                                   icon: Icon(
-                                    _obscurePassword ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+                                    _obscurePassword
+                                        ? Icons.visibility_outlined
+                                        : Icons.visibility_off_outlined,
                                     color: AppColors.muted,
                                     size: 20,
                                   ),
-                                  onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
+                                  onPressed: () => setState(
+                                    () => _obscurePassword = !_obscurePassword,
+                                  ),
                                 ),
                                 border: border,
                                 enabledBorder: border,
                                 focusedBorder: border.copyWith(
-                                  borderSide: const BorderSide(color: AppColors.accent, width: 1.8),
+                                  borderSide: const BorderSide(
+                                    color: AppColors.accent,
+                                    width: 1.8,
+                                  ),
                                 ),
                                 filled: true,
                                 fillColor: const Color(0xFFFAFBFA),
@@ -293,12 +350,24 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                                       child: Checkbox(
                                         value: _rememberMe,
                                         activeColor: AppColors.accent,
-                                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
-                                        onChanged: (val) => setState(() => _rememberMe = val ?? true),
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.circular(
+                                            5,
+                                          ),
+                                        ),
+                                        onChanged: (val) => setState(
+                                          () => _rememberMe = val ?? true,
+                                        ),
                                       ),
                                     ),
                                     const SizedBox(width: 8),
-                                    const Text('Ingat saya', style: TextStyle(fontSize: 12, color: AppColors.text)),
+                                    const Text(
+                                      'Ingat saya',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: AppColors.text,
+                                      ),
+                                    ),
                                   ],
                                 ),
                                 TextButton(
@@ -308,7 +377,13 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                                     padding: EdgeInsets.zero,
                                     minimumSize: Size.zero,
                                   ),
-                                  child: const Text('Lupa Sandi?', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                                  child: const Text(
+                                    'Lupa Sandi?',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
                                 ),
                               ],
                             ),
@@ -321,20 +396,35 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                                 backgroundColor: AppColors.darkBtn,
                                 foregroundColor: Colors.white,
                                 minimumSize: const Size.fromHeight(50),
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(26),
+                                ),
                               ),
                               child: _isLoading
                                   ? const SizedBox(
                                       width: 20,
                                       height: 20,
-                                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: Colors.white,
+                                      ),
                                     )
                                   : const Row(
-                                      mainAxisAlignment: MainAxisAlignment.center,
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
                                       children: [
-                                        Text('Masuk ke Kebun', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
+                                        Text(
+                                          'Masuk ke Kebun',
+                                          style: TextStyle(
+                                            fontSize: 15,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
                                         SizedBox(width: 8),
-                                        Icon(Icons.arrow_forward_rounded, size: 18),
+                                        Icon(
+                                          Icons.arrow_forward_rounded,
+                                          size: 18,
+                                        ),
                                       ],
                                     ),
                             ),
@@ -347,7 +437,10 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                                 child: const Text.rich(
                                   TextSpan(
                                     text: 'Belum punya akun? ',
-                                    style: TextStyle(color: AppColors.muted, fontSize: 13),
+                                    style: TextStyle(
+                                      color: AppColors.muted,
+                                      fontSize: 13,
+                                    ),
                                     children: [
                                       TextSpan(
                                         text: 'Daftar Sekarang',
@@ -371,7 +464,11 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                   const Text(
                     'PBL Kelompok 5 • D4 Teknik Informatika TI-3G\nAplikasi Prediksi Waktu Panen Selada',
                     textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 11, color: AppColors.muted, height: 1.4),
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: AppColors.muted,
+                      height: 1.4,
+                    ),
                   ),
                 ],
               ),

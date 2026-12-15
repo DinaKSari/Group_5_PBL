@@ -1,0 +1,10 @@
+{% extends 'admin/base.html' %}
+{% block title %}Log Aktivitas · LettuGrow{% endblock %}
+{% block content %}
+  <h1>Log Aktivitas</h1>
+  <p class="muted">Menampilkan maksimal 200 aktivitas terbaru (hanya-baca).</p>
+  <div class="table-wrap"><table><thead><tr><th>Waktu</th><th>Event</th><th>Deskripsi</th><th>Subjek</th><th>IP</th><th>Detail</th></tr></thead><tbody>
+  {% for item in records %}<tr><td>{{ item.created_at.strftime('%Y-%m-%d %H:%M') if item.created_at else '-' }}</td><td>{{ item.event }}</td><td>{{ item.description }}</td><td>{{ item.subject_type or '-' }} {{ item.subject_id or '' }}</td><td>{{ item.ip_address or '-' }}</td><td>{{ item.properties or '-' }}</td></tr>
+  {% else %}<tr><td colspan="6">Belum ada aktivitas tercatat.</td></tr>{% endfor %}
+  </tbody></table></div>
+{% endblock %}

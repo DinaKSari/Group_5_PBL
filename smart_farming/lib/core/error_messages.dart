@@ -22,12 +22,12 @@ abstract final class ErrorMessages {
   static const unexpected =
       'Terjadi kesalahan yang tidak kami duga. Coba lagi, dan kalau tetap gagal laporkan ke pengelola LettuGrow.';
 
-  /// Kalimat untuk respons HTTP bukan-2xx. Pesan `errors` dari 422 Laravel tetap
+  /// Kalimat untuk respons HTTP bukan-2xx. Pesan `errors` dari 422 Flask tetap
   /// lebih disukai pemanggilnya karena menyebut kolom mana yang salah.
   static String fromResponse(http.Response response) {
     final status = response.statusCode;
     // Bukan JSON = yang menjawab halaman HTML ngrok/Laragon: agent tunnel mati
-    // atau Laravel crash. Dari sudut pandang HP, itu persis "server mati".
+    // atau Flask crash. Dari sudut pandang HP, itu persis "server mati".
     if (!(response.headers['content-type'] ?? '').contains('json')) {
       return status >= 500 ? serverBusy : offline;
     }

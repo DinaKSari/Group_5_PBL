@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+
 import '../../../../routes.dart';
 import '../../../../core/app_colors.dart';
+import '../../../home/presentation/providers/home_providers.dart';
 import '../providers/auth_providers.dart';
 
 class RegisterPage extends ConsumerStatefulWidget {
@@ -33,7 +35,9 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
 
     setState(() => _isLoading = true);
 
-    final outcome = await ref.read(authRepositoryProvider).signUp(
+    final outcome = await ref
+        .read(authRepositoryProvider)
+        .signUp(
           email: _emailController.text,
           password: _passwordController.text,
         );
@@ -44,13 +48,18 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
     if (!outcome.registered) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Registrasi gagal: ${outcome.failure?.message ?? 'coba lagi'}'),
+          content: Text(
+            'Registrasi gagal: ${outcome.failure?.message ?? 'coba lagi'}',
+          ),
           backgroundColor: Colors.red.shade700,
           behavior: SnackBarBehavior.floating,
         ),
       );
       return;
     }
+
+    // Registration creates a new authenticated session as well.
+    ref.invalidate(monitoringProvider);
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -76,7 +85,11 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, color: AppColors.text, size: 20),
+          icon: const Icon(
+            Icons.arrow_back_ios_new_rounded,
+            color: AppColors.text,
+            size: 20,
+          ),
           onPressed: () => context.go(AppRoute.login),
         ),
       ),
@@ -93,7 +106,10 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
                     height: 80,
                     decoration: BoxDecoration(
                       gradient: const LinearGradient(
-                        colors: [AppColors.sunGradientStart, AppColors.sunGradientEnd],
+                        colors: [
+                          AppColors.sunGradientStart,
+                          AppColors.sunGradientEnd,
+                        ],
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,
                       ),
@@ -139,18 +155,29 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
                               keyboardType: TextInputType.emailAddress,
                               textInputAction: TextInputAction.next,
                               validator: (val) {
-                                if (val == null || val.trim().isEmpty) return 'Email tidak boleh kosong';
-                                if (!val.contains('@')) return 'Format email tidak valid';
+                                if (val == null || val.trim().isEmpty) {
+                                  return 'Email tidak boleh kosong';
+                                }
+                                if (!val.contains('@')) {
+                                  return 'Format email tidak valid';
+                                }
                                 return null;
                               },
                               decoration: InputDecoration(
                                 labelText: 'Email Petani',
                                 hintText: 'petani@smartfarming.id',
-                                prefixIcon: const Icon(Icons.alternate_email_rounded, color: AppColors.accent, size: 20),
+                                prefixIcon: const Icon(
+                                  Icons.alternate_email_rounded,
+                                  color: AppColors.accent,
+                                  size: 20,
+                                ),
                                 border: border,
                                 enabledBorder: border,
                                 focusedBorder: border.copyWith(
-                                  borderSide: const BorderSide(color: AppColors.accent, width: 1.8),
+                                  borderSide: const BorderSide(
+                                    color: AppColors.accent,
+                                    width: 1.8,
+                                  ),
                                 ),
                                 filled: true,
                                 fillColor: const Color(0xFFFAFBFA),
@@ -162,25 +189,40 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
                               obscureText: _obscurePassword,
                               textInputAction: TextInputAction.next,
                               validator: (val) {
-                                if (val == null || val.isEmpty) return 'Kata sandi tidak boleh kosong';
-                                if (val.length < 6) return 'Minimal 6 karakter';
+                                if (val == null || val.isEmpty) {
+                                  return 'Kata sandi tidak boleh kosong';
+                                }
+                                if (val.length < 6) {
+                                  return 'Minimal 6 karakter';
+                                }
                                 return null;
                               },
                               decoration: InputDecoration(
                                 labelText: 'Kata Sandi',
-                                prefixIcon: const Icon(Icons.lock_outline_rounded, color: AppColors.accent, size: 20),
+                                prefixIcon: const Icon(
+                                  Icons.lock_outline_rounded,
+                                  color: AppColors.accent,
+                                  size: 20,
+                                ),
                                 suffixIcon: IconButton(
                                   icon: Icon(
-                                    _obscurePassword ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+                                    _obscurePassword
+                                        ? Icons.visibility_outlined
+                                        : Icons.visibility_off_outlined,
                                     color: AppColors.muted,
                                     size: 20,
                                   ),
-                                  onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
+                                  onPressed: () => setState(
+                                    () => _obscurePassword = !_obscurePassword,
+                                  ),
                                 ),
                                 border: border,
                                 enabledBorder: border,
                                 focusedBorder: border.copyWith(
-                                  borderSide: const BorderSide(color: AppColors.accent, width: 1.8),
+                                  borderSide: const BorderSide(
+                                    color: AppColors.accent,
+                                    width: 1.8,
+                                  ),
                                 ),
                                 filled: true,
                                 fillColor: const Color(0xFFFAFBFA),
@@ -193,16 +235,25 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
                               textInputAction: TextInputAction.done,
                               onFieldSubmitted: (_) => _handleRegister(),
                               validator: (val) {
-                                if (val != _passwordController.text) return 'Konfirmasi sandi belum cocok';
+                                if (val != _passwordController.text) {
+                                  return 'Konfirmasi sandi belum cocok';
+                                }
                                 return null;
                               },
                               decoration: InputDecoration(
                                 labelText: 'Ulangi Kata Sandi',
-                                prefixIcon: const Icon(Icons.lock_reset_rounded, color: AppColors.accent, size: 20),
+                                prefixIcon: const Icon(
+                                  Icons.lock_reset_rounded,
+                                  color: AppColors.accent,
+                                  size: 20,
+                                ),
                                 border: border,
                                 enabledBorder: border,
                                 focusedBorder: border.copyWith(
-                                  borderSide: const BorderSide(color: AppColors.accent, width: 1.8),
+                                  borderSide: const BorderSide(
+                                    color: AppColors.accent,
+                                    width: 1.8,
+                                  ),
                                 ),
                                 filled: true,
                                 fillColor: const Color(0xFFFAFBFA),
@@ -215,16 +266,26 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
                                 backgroundColor: AppColors.darkBtn,
                                 foregroundColor: Colors.white,
                                 minimumSize: const Size.fromHeight(50),
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(26),
+                                ),
                               ),
                               child: _isLoading
                                   ? const SizedBox(
                                       width: 20,
                                       height: 20,
-                                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: Colors.white,
+                                      ),
                                     )
-                                  : const Text('Daftar & Masuk',
-                                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
+                                  : const Text(
+                                      'Daftar & Masuk',
+                                      style: TextStyle(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
                             ),
                             const SizedBox(height: 10),
                             Center(
@@ -232,7 +293,10 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
                                 onPressed: () => context.go(AppRoute.login),
                                 child: const Text(
                                   'Sudah punya akun? Masuk di sini',
-                                  style: TextStyle(color: AppColors.accent, fontWeight: FontWeight.w600),
+                                  style: TextStyle(
+                                    color: AppColors.accent,
+                                    fontWeight: FontWeight.w600,
+                                  ),
                                 ),
                               ),
                             ),

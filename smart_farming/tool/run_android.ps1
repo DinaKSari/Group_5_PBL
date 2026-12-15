@@ -1,79 +1,61 @@
 <#
-    Menjalankan aplikasi ke perangkat Android lewat USB.
-
-    Port forwarding ADB membuat HP mengakses laptop lewat 127.0.0.1:8000,
-    sehingga koneksi backend tidak bergantung pada IP laptop maupun kondisi Wi-Fi
-    (termasuk jaringan yang memblokir komunikasi antar perangkat).
-
-    Sebelum launch, skrip memeriksa Laravel (8000) dan Flask ML (5000). Tanpa Flask,
-    halaman prediksi gagal dengan 503 "Layanan prediksi ML tidak dapat dihubungi".
+    Menjalankan aplikasi Flutter di Android lewat USB/ADB reverse.
+    Backend tunggal: Flask di ML/api, port 8000.
 
     Contoh:
       .\tool\run_android.ps1                    # cek layanan, lalu jalan
-      .\tool\run_android.ps1 -StartBackend      # nyalakan layanan yang mati otomatis
+      .\tool\run_android.ps1 -StartBackend      # nyalakan Flask jika mati
       .\tool\run_android.ps1 -CheckOnly         # periksa layanan saja
 #>
 param(
     [string]$Device = '',
     [int]$Port = 8000,
-    [int]$MlPort = 5000,
     [switch]$StartBackend,
     [switch]$CheckOnly
 )
 
 $ErrorActionPreference = 'Stop'
-$repoRoot = Split-Path -Parent $PSScriptRoot
-$backendDir = Join-Path $repoRoot 'backend'
-$mlApiDir = Join-Path (Split-Path -Parent $repoRoot) 'ML/api'
+$flutterDir = Split-Path -Parent $PSScriptRoot
+$repoRoot = Split-Path -Parent $flutterDir
+$apiDir = Join-Path $repoRoot 'ML\api'
+$python = Join-Path $apiDir '.venv\Scripts\python.exe'
 
-function Test-PortListening([int]$Port) {
-    [bool](Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue)
+function Test-ApiReady {
+    try {
+        $health = Invoke-RestMethod -Uri "http://127.0.0.1:$Port/api/health" -TimeoutSec 3
+        return $health.backend -eq 'flask' -and $health.database -eq 'ok'
+    } catch { return $false }
 }
 
-function Wait-PortListening([int]$Port, [int]$Seconds) {
-    $deadline = (Get-Date).AddSeconds($Seconds)
+function Start-FlaskBackend {
+    if (-not (Test-Path -LiteralPath $python)) {
+        throw 'Virtual environment Python belum tersedia. Buat ML\api\.venv dan pasang ML\api\requirements.txt.'
+    }
+    if (-not (Test-Path -LiteralPath (Join-Path $apiDir '.env'))) {
+        throw 'ML\api\.env belum ada. Salin dari .env.example dan isi kredensial lokal.'
+    }
+    Start-Process -FilePath $python -ArgumentList @('app.py') -WorkingDirectory $apiDir | Out-Null
+    $deadline = (Get-Date).AddSeconds(30)
     while ((Get-Date) -lt $deadline) {
-        if (Test-PortListening $Port) { return $true }
+        if (Test-ApiReady) { return }
         Start-Sleep -Milliseconds 500
     }
-    return $false
+    throw 'Flask belum siap. Periksa terminal backend dan konfigurasi ML/api/.env.'
 }
 
-function Start-ServiceWindow([string]$Title, [string]$WorkDir, [string]$Command, [int]$Port) {
-    if (-not (Test-Path $WorkDir)) {
-        Write-Warning "Direktori $WorkDir tidak ditemukan, tidak bisa menyalakan $Title."
-        return
-    }
-    Start-Process powershell -ArgumentList @(
-        '-NoExit', '-Command',
-        "Set-Location '$WorkDir'; Write-Host '== $Title ==' ; $Command"
-    ) | Out-Null
-    if (Wait-PortListening $Port 25) {
-        Write-Host "  $Title aktif pada port $Port."
-    } else {
-        Write-Warning "  $Title belum mendengarkan port $Port. Cek jendela $Title untuk error-nya."
-    }
-}
-
-# --- [1/3] Layanan backend
-foreach ($svc in @(
-    @{ Name = 'Flask ML'; Port = $MlPort; Dir = $mlApiDir; Cmd = 'python app.py' },
-    @{ Name = 'Laravel API'; Port = $Port; Dir = $backendDir; Cmd = "php artisan serve --port=$Port" }
-)) {
-    if (Test-PortListening $svc.Port) {
-        Write-Host "[OK]  $($svc.Name) mendengarkan port $($svc.Port)"
-    } elseif ($StartBackend) {
-        Write-Host "[..]  Menyalakan $($svc.Name) ..."
-        Start-ServiceWindow $svc.Name $svc.Dir $svc.Cmd $svc.Port
-    } else {
-        Write-Host "[--]  $($svc.Name) MATI (port $($svc.Port))." -ForegroundColor Yellow
-        Write-Host "      Jalankan: cd `"$($svc.Dir)`" ; $($svc.Cmd)"
-    }
+if (Test-ApiReady) {
+    Write-Host "[OK] Flask API aktif di port $Port"
+} elseif ($StartBackend) {
+    Write-Host '[..] Menyalakan Flask API ...'
+    Start-FlaskBackend
+    Write-Host "[OK] Flask API aktif di port $Port"
+} else {
+    Write-Host "[--] Flask API MATI di port $Port." -ForegroundColor Yellow
+    Write-Host "     Jalankan: cd `"$apiDir`" ; .\.venv\Scripts\python.exe app.py"
 }
 
 if ($CheckOnly) { return }
 
-# --- [2/3] Perangkat + port forwarding
 $serial = if ($Device) { $Device } else {
     $first = (adb devices) | Where-Object { $_ -match '\sdevice$' } | Select-Object -First 1
     if (-not $first) { throw 'Tidak ada perangkat Android yang terhubung lewat ADB.' }
@@ -83,10 +65,9 @@ Write-Host "Perangkat : $serial"
 adb -s $serial reverse "tcp:$Port" "tcp:$Port" | Out-Null
 Write-Host "Forwarding: localhost:$Port (HP) -> localhost:$Port (laptop)"
 
-# --- [3/3] Launch
-Push-Location $repoRoot
+Push-Location $flutterDir
 try {
-    flutter run -d $serial
+    flutter run -d $serial --dart-define=API_BASE_URL=http://127.0.0.1:$Port/api
 } finally {
     Pop-Location
 }
